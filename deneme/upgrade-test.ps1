@@ -47,6 +47,7 @@ $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Festivo.lnk'
 $desktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Festivo.lnk'
 $baseline = Join-Path $Out 'veri-once'
 $uiProfile = 'Panelden kaydedilen'
+$classicFallback = 'Kurulum ekranı (çıkarılamadı|başlatılamadı|açılamadı)'   # Festivo.iss RunFestivoSetupUi günlük satırları
 $results = [Collections.Generic.List[object]]::new()
 
 # ---------------------------------------------------------------- sonuç
@@ -355,12 +356,14 @@ function Start-SetupUi([string]$Setup, [string]$Prefix, [switch]$AllPages) {
     Add-Result "Festivo kurulum ekranı açılıyor ($Prefix)" 'Geçti'
     Start-Sleep -Seconds 4
     Save-Screen "$Prefix-1-karsilama" $w
-    $action = '^(Kur|Güncelle)$'
+    $action = '^(Kur|Güncelle)$'; $acceptHint = '^Devam etmek için lisans sözleşmesini kabul edin\.$'
     if ($AllPages) {
         Test-That 'Sözleşme kabul edilmeden kurulum başlamıyor' {
             Assert (-not (Wait-Element $w $action 'Button').Current.IsEnabled) 'Kur düğmesi kabulden önce etkin'
         }
+        Test-That 'Kur soluk dururken sözleşme ipucu görünüyor' { [void](Wait-Element $w $acceptHint 'Text') }
         Invoke-Button $w '^Seçenekler$'; Start-Sleep 1
+        Test-That 'Seçenekler sayfasında da sözleşme ipucu görünüyor' { [void](Wait-Element $w $acceptHint 'Text') }
         Save-Screen "$Prefix-2-secenekler" $w
         Invoke-Button $w '^Geri$'; Start-Sleep 1
     }
@@ -369,6 +372,13 @@ function Start-SetupUi([string]$Setup, [string]$Prefix, [switch]$AllPages) {
     Set-Toggle $w 'Lisans sözleşmesini okudum' $true; Start-Sleep 1
     Save-Screen "$Prefix-4-kabul" $w
     Invoke-Button $w '^Geri$'; Start-Sleep 1
+    if ($AllPages) {
+        Save-Screen "$Prefix-4b-kabulden-sonra" $w
+        Test-That 'Kabulden sonra ipucu kalktı, Kur etkin' {
+            Assert (-not (Find-Element $w $acceptHint 'Text')) 'İpucu hâlâ görünüyor'
+            Assert (Wait-Element $w $action 'Button').Current.IsEnabled 'Kur düğmesi etkin değil'
+        }
+    }
     Invoke-Button $w $action
     [pscustomobject]@{ Process = $p; Window = $w }
 }
@@ -409,7 +419,7 @@ function Install-Interactive($Ui, [string]$Setup, [string]$Prefix) {
     Assert ($null -eq $c.Dialog) '"Festivo açık" iletisi çıktı: Festivo kapanmadı'
     Assert ($c.Process.ExitCode -eq 0) "Çıkış kodu $($c.Process.ExitCode)"
     Start-Sleep -Seconds 5; Stop-Leftover
-    'klasik sihirbazla'
+    throw 'Festivo kurulum ekranı yerine klasik sihirbaza geçildi (kurulum bununla tamamlandı)'
 }
 
 # Kaldırıcı: ileti kutularını yanıtlar. $DeleteData → "veriler de silinsin mi" sorusuna Evet/Hayır.
@@ -562,7 +572,7 @@ try {
             $ui = Start-SetupUi $setup101 'ekran-kapanmiyor'
             $c = $null
             if (-not $ui) {
-                Add-Result 'Kapanmayan Festivo: kurulum ekranı hata sayfasını gösteriyor' 'Denetlenemedi' 'Kurulum ekranı açılmadı'
+                Add-Result 'Kapanmayan Festivo: kurulum ekranı hata sayfasını gösteriyor' 'Kaldı' 'Kurulum ekranı yerine klasik sihirbaza geçildi'
                 $c = Start-Classic $setup101 'klasik-yeniden-dene'
             }
             else { Test-That 'Kapanmayan Festivo: kurulum ekranı hata sayfasını gösteriyor' {
@@ -593,6 +603,7 @@ try {
                     $e = Step-Classic $c.Process 'klasik-yeniden-dene-2'
                     Assert ($null -eq $e.Dialog -and $c.Process.ExitCode -eq 0) 'Yeniden denemeden sonra kurulum bitmedi'
                     Start-Sleep -Seconds 5; Stop-Leftover
+                    throw 'Festivo kurulum ekranı yerine klasik sihirbaza geçildi (kurulum bununla tamamlandı)'
                 }
                 Assert-Version '1.0.1'
             }
@@ -643,6 +654,14 @@ catch {
     Save-Screen 'yarida-kaldi'
 }
 finally {
+    # Hangi yolla olursa olsun: kurulum günlüğü klasik sihirbaza geçildiğini yazıyorsa deneme kalır (/NOFESTIVOUI ile bilerek açılan sihirbaz bunu yazmaz)
+    Test-That 'Hiçbir kurulum klasik sihirbaza geçmedi' {
+        $files = @(Get-ChildItem $logs -Filter *.log)
+        Assert ($files.Count -gt 0) 'Kurulum günlüğü yok'
+        $back = @($files | Select-String -Pattern $classicFallback)
+        Assert ($back.Count -eq 0) (($back | ForEach-Object { "$($_.Filename): $($_.Line.Trim())" }) -join ' | ')
+        "$($files.Count) kurulum günlüğünde geçiş kaydı yok"
+    }
     if (Test-Path (Join-Path $data 'logs')) { Copy-Item (Join-Path $data 'logs') (Join-Path $logs 'festivo') -Recurse -Force -ErrorAction SilentlyContinue }
     ConvertTo-Json -InputObject $results.ToArray() -Depth 3 | Set-Content (Join-Path $Out 'sonuc.json') -Encoding utf8
 }
