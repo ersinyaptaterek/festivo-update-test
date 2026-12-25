@@ -33,6 +33,7 @@ Set-StrictMode -Version 3.0
 Add-Type -Path (Join-Path $PSScriptRoot 'Desktop.cs')
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 
+$Out = (New-Item -ItemType Directory -Force $Out).FullName   # kaldırıcı geçici klasörden çalışır: günlük yolu tam olmalı
 $png = Join-Path $Out 'png'; $logs = Join-Path $Out 'log'
 New-Item -ItemType Directory -Force $png, $logs | Out-Null
 $setup100 = (Resolve-Path (Join-Path $Setups 'Festivo-Setup-1.0.0-x64.exe')).Path
@@ -390,7 +391,7 @@ function Step-Classic($Process, [string]$Label, [int]$Seconds = 240) {
         if ($d) { return [pscustomobject]@{ Process = $Process; Dialog = $d } }
         $accept = if (-not $accepted) { Find-Dialog 'Festivo' 'kabul ediyorum' }
         if ($accept) { Click-Dialog $accept; $accepted = $true; Start-Sleep 1; Save-Screen "$Label-sozlesme" $accept.Window.Handle }
-        $next = Find-Dialog 'Festivo' '^(İleri.*|Kur|Sonraki.*|Son|Bitir)$'
+        $next = Find-Dialog 'Festivo' '^(İleri.*|Kur|Sonraki.*|Bitti|Son|Bitir)$'
         if ($next) { $n++; Save-Screen "$Label-sayfa-$n" $next.Window.Handle; Click-Dialog $next }
         Start-Sleep -Milliseconds 1200
     }
@@ -549,7 +550,7 @@ try {
                 $sw = [Diagnostics.Stopwatch]::StartNew()
                 while (-not $c.Process.WaitForExit(1000) -and $sw.Elapsed.TotalSeconds -lt 60) {
                     $q = Find-Dialog 'Festivo' '^(Yes|Evet)$'
-                    if (-not $q) { $q = Find-Dialog 'Festivo' '^(Cancel|İptal|Kapat|Son|Bitir)$' }
+                    if (-not $q) { $q = Find-Dialog 'Festivo' '^(Cancel|İptal|Kapat|Bitti|Son|Bitir)$' }
                     if ($q) { Click-Dialog $q }
                 }
                 Assert $c.Process.HasExited 'İptalden sonra kurulum kapanmadı'
