@@ -417,6 +417,14 @@ function Start-SetupUi([string]$Setup, [string]$Prefix, [switch]$AllPages) {
     }
     Invoke-Button $w '^Gizlilik ve lisans$'; Start-Sleep 1
     Save-Screen "$Prefix-3-sozlesme" $w
+    if ($AllPages) {
+        Test-That 'Sözleşme ekranında lisans metni ve içindekiler var' { [void](Wait-Element $w '^1\. Amaç ve kapsam$' 'ListItem') }
+        Test-That 'Gizlilik sekmesi politikanın tamamını gösteriyor' {
+            (Wait-Element $w '^Gizlilik$' 'TabItem').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1
+            [void](Wait-Element $w '^1\. Veri sorumlusunun kimliği$' 'ListItem')
+        }
+        Save-Screen "$Prefix-3b-gizlilik" $w
+    }
     Set-Toggle $w 'Lisans sözleşmesini okudum' $true; Start-Sleep 1
     Save-Screen "$Prefix-4-kabul" $w
     Invoke-Button $w '^Geri$'; Start-Sleep 1

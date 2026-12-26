@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "language": "tr",
   "theme": "light",
   "firstRunCompleted": true,
@@ -18,7 +18,8 @@
   "allowFastFlashing": false,
   "brightnessLimit": 0.7,
   "monitorScope": "primary",
-  "activeProfileId": "a0bee220-952a-4dd3-8eb1-332ab3c96c63",
+  "monitorUpgradePending": false,
+  "activeProfileId": "2eb7d5c0-615a-4d94-b0a6-e9efd453de0d",
   "schedules": [],
   "activeScheduleRun": null,
   "updates": {
@@ -30,22 +31,21 @@
   },
   "monitorProfiles": [],
   "soundEnabled": false,
-  "userName": "Deneme \u00C7a\u011Fr\u0131 I\u015F\u0131k",
   "savedMessages": [
     {
-      "id": "0601b6b2-a40d-4dc7-be7a-08378de26097",
+      "id": "9ca11e89-a50d-409f-acd9-fc28d193b043",
       "text": "Mutlu y\u0131llar, \u0130\u011Fdeli \u00C7\u0131nar!",
       "fontFamily": "Finlandica Headline",
       "style": "Gold",
       "placement": "BelowTree",
       "sizeDip": 30,
       "glow": true,
-      "savedUtc": "2026-12-26T13:49:25.6001215+00:00"
+      "savedUtc": "2026-12-26T15:37:31.6404367+00:00"
     }
   ],
-  "activeSavedMessageId": null,
-  "messageDrafts": [],
   "recentColors": [],
+  "userColors": [],
+  "userPalettes": [],
   "hotkeys": [
     {
       "action": "panel",
@@ -120,7 +120,7 @@
   ],
   "scene": {
     "schemaVersion": 1,
-    "id": "9a2a2490-ad70-42de-988f-ba154a33476c",
+    "id": "6417da6a-ceb9-44f6-9c7d-9d1a48140059",
     "name": "Classic Christmas",
     "objects": [
       {
@@ -175,7 +175,7 @@
           ]
         },
         "needleTint": null,
-        "id": "56366add-65c1-4deb-bfba-f39a452b99b7",
+        "id": "722eece1-447e-41e9-9e23-eed0da2f92eb",
         "monitorId": "primary",
         "x": 0.885,
         "y": 0.985,
@@ -218,7 +218,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "c8b8c03c-7105-4a3c-af2c-ff81054a0f51",
+        "id": "4eba2641-eeb7-4bb1-8114-36c1e05a6485",
         "monitorId": "primary",
         "x": 0.5,
         "y": 0.5,
@@ -228,7 +228,7 @@
         "visible": true,
         "locked": false,
         "opacity": 1,
-        "parentId": "56366add-65c1-4deb-bfba-f39a452b99b7",
+        "parentId": "722eece1-447e-41e9-9e23-eed0da2f92eb",
         "assetRef": null,
         "animation": {
           "speed": 1,
@@ -261,7 +261,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "8b660a79-b80e-45f5-8882-e5ac560dceed",
+        "id": "0830ed7e-184f-4083-8de4-35e9b9147c1d",
         "monitorId": "primary",
         "x": 0,
         "y": 0,
@@ -314,7 +314,7 @@
     "treesEnabled": true,
     "decorsEnabled": true,
     "textEnabled": true,
-    "modifiedUtc": "2026-12-26T13:49:25.5992436+00:00"
+    "modifiedUtc": "2026-12-26T15:37:31.638518+00:00"
   },
   "lastCelebratedYear": 0,
   "targetFps": 24

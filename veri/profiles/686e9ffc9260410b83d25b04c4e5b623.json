@@ -1,13 +1,13 @@
 {
-  "schemaVersion": 1,
-  "id": "d48d3adb-7015-46ae-8719-913e7d97ee4e",
+  "schemaVersion": 2,
+  "id": "686e9ffc-9260-410b-83d2-5b04c4e5b623",
   "name": "\u0130kinci profil",
   "favorite": false,
-  "createdUtc": "2026-12-26T13:49:25.7604586+00:00",
-  "modifiedUtc": "2026-12-26T13:49:25.7604589+00:00",
+  "createdUtc": "2026-12-26T15:37:31.9420277+00:00",
+  "modifiedUtc": "2026-12-26T15:37:31.9420282+00:00",
   "scene": {
     "schemaVersion": 1,
-    "id": "9a2a2490-ad70-42de-988f-ba154a33476c",
+    "id": "6417da6a-ceb9-44f6-9c7d-9d1a48140059",
     "name": "Classic Christmas",
     "objects": [
       {
@@ -62,7 +62,7 @@
           ]
         },
         "needleTint": null,
-        "id": "56366add-65c1-4deb-bfba-f39a452b99b7",
+        "id": "722eece1-447e-41e9-9e23-eed0da2f92eb",
         "monitorId": "primary",
         "x": 0.885,
         "y": 0.985,
@@ -105,7 +105,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "c8b8c03c-7105-4a3c-af2c-ff81054a0f51",
+        "id": "4eba2641-eeb7-4bb1-8114-36c1e05a6485",
         "monitorId": "primary",
         "x": 0.5,
         "y": 0.5,
@@ -115,7 +115,7 @@
         "visible": true,
         "locked": false,
         "opacity": 1,
-        "parentId": "56366add-65c1-4deb-bfba-f39a452b99b7",
+        "parentId": "722eece1-447e-41e9-9e23-eed0da2f92eb",
         "assetRef": null,
         "animation": {
           "speed": 1,
@@ -148,7 +148,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "8b660a79-b80e-45f5-8882-e5ac560dceed",
+        "id": "0830ed7e-184f-4083-8de4-35e9b9147c1d",
         "monitorId": "primary",
         "x": 0,
         "y": 0,
@@ -201,7 +201,7 @@
     "treesEnabled": true,
     "decorsEnabled": true,
     "textEnabled": true,
-    "modifiedUtc": "2026-12-26T13:49:25.5992436+00:00"
+    "modifiedUtc": "2026-12-26T15:37:31.638518+00:00"
   },
   "monitors": [],
   "monitorScope": "primary",
