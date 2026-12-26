@@ -189,6 +189,11 @@ $approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Startup
 $startupName = '^Windows ile başlat$'
 function Get-RunValue { (Get-Item $runKey -ErrorAction SilentlyContinue)?.GetValue('Festivo') }
 function Get-ApprovedText { $v = (Get-Item $approvedKey -ErrorAction SilentlyContinue)?.GetValue('Festivo'); if ($null -eq $v) { 'yok' } else { [Convert]::ToHexString([byte[]]$v) } }
+# Temiz makinede Run anahtarı hiç olmayabilir
+function Set-RunHere {
+    if (-not (Test-Path $runKey)) { New-Item $runKey -Force | Out-Null }
+    Set-ItemProperty $runKey -Name Festivo -Value "`"$exe`" --background"
+}
 function Set-Approved([byte]$First) {
     if (-not (Test-Path $approvedKey)) { New-Item $approvedKey -Force | Out-Null }
     Set-ItemProperty $approvedKey -Name Festivo -Type Binary -Value ([byte[]](@($First) + @(0) * 11))
@@ -557,7 +562,7 @@ try {
             New-UserData
             $before = Get-DataHashes
             $f = Start-Festivo '1.0.0'
-            Set-ItemProperty $runKey -Name Festivo -Value "`"$exe`" --background"; Set-Approved 3
+            Set-RunHere; Set-Approved 3
             $r = Invoke-Silent $setup101 'yukselt-1.0.1'
             Test-That 'Windows''tan kapatılmış başlangıç yükseltmede kapalı kaldı' { Assert-RunHere; Assert ((Get-ApprovedText) -eq '030000000000000000000000') (Get-ApprovedText); 'Windows işareti (03) aynı' }
             Remove-ItemProperty $runKey -Name Festivo; Remove-ItemProperty $approvedKey -Name Festivo
@@ -697,7 +702,7 @@ try {
             $r = Invoke-Silent $setup101 'yukselt-1.0.1' -PreviousTasks
             Test-That '1.0.1 yükseltmesi' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; Assert-Version '1.0.1' }
             Test-That 'Kurulumda açılıp sonra kapatılan başlangıç yükseltmede geri gelmedi' { Assert (-not (Test-RunEntry)) 'Kayıt geri geldi'; 'kayıt yok' }
-            Set-ItemProperty $runKey -Name Festivo -Value "`"$exe`" --background"; Set-Approved 2   # kaldırma ikisini de temizlemeli
+            Set-RunHere; Set-Approved 2   # kaldırma ikisini de temizlemeli
             $before = Get-DataHashes
 
             Test-That 'Kaldırma, iletide "Hayır" (veriyi koru)' { Invoke-Uninstall $false 'kaldir-koru'; 'tamamlandı' }
