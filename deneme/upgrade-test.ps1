@@ -184,14 +184,57 @@ function Get-Installed {
     "exe=$(if (Test-Path $exe) { (Get-Item $exe).VersionInfo.ProductVersion.Trim() -replace '\+[0-9a-f]+$' } else { 'yok' }) kayıt=$(if ($r) { $r.Version } else { 'yok' }) kaldırma=$(if ($u) { $u.DisplayVersion } else { 'yok' })"
 }
 function Test-RunEntry { [bool]($null -ne (Get-Item $runKey -ErrorAction SilentlyContinue)?.GetValue('Festivo')) }
+# "Windows ile başlat": Run kaydı + Windows'un kendi açık/kapalı işareti (StartupApproved; ilk bayt tekse Windows'tan kapatılmış)
+$approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+$startupName = '^Windows ile başlat$'
+function Get-RunValue { (Get-Item $runKey -ErrorAction SilentlyContinue)?.GetValue('Festivo') }
+function Get-ApprovedText { $v = (Get-Item $approvedKey -ErrorAction SilentlyContinue)?.GetValue('Festivo'); if ($null -eq $v) { 'yok' } else { [Convert]::ToHexString([byte[]]$v) } }
+function Set-Approved([byte]$First) {
+    if (-not (Test-Path $approvedKey)) { New-Item $approvedKey -Force | Out-Null }
+    Set-ItemProperty $approvedKey -Name Festivo -Type Binary -Value ([byte[]](@($First) + @(0) * 11))
+}
+function Get-Toggle([IntPtr]$Window, [string]$NamePattern) {
+    (Wait-Element $Window $NamePattern 'CheckBox').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'On'
+}
+function Assert-RunHere { Assert ((Get-RunValue) -eq "`"$exe`" --background") "Başlangıç kaydı: $(Get-RunValue)" }
+# Festivo'nun Ayarlar sayfasındaki anahtar Windows'taki gerçek durumu gösteriyor mu
+function Test-AppSwitch([string]$Name, [bool]$On, [string]$Shot) {
+    Test-That $Name {
+        $f = Start-Festivo $script:installed
+        Open-Page $f.Window 'Ayarlar'
+        Save-Screen $Shot $f.Window
+        $is = Get-Toggle $f.Window $startupName
+        Stop-Festivo $f
+        Assert ($is -eq $On) "Anahtar $(if ($is) { 'açık' } else { 'kapalı' })"
+        "anahtar $(if ($On) { 'açık' } else { 'kapalı' })"
+    }
+}
+# Windows Ayarlar > Uygulamalar > Başlangıç listesinin kendisi
+function Test-WindowsList([string]$Shot) {
+    try {
+        Start-Process 'ms-settings:startupapps'
+        $w = Wait-Until { [Desktop]::TopLevel() | Where-Object { $_.Class -eq 'ApplicationFrameWindow' } | Select-Object -First 1 } 40 'Windows Ayarlar penceresi açılmadı'
+        $item = Wait-Until { Find-Element $w.Handle '^Festivo(\b|$)' '' } 40 'Listede "Festivo" görünmedi'
+        try { $item.GetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView(); Start-Sleep 1 } catch { }
+        Save-Screen $Shot $w.Handle
+        Add-Result 'Windows Ayarlar > Uygulamalar > Başlangıç listesinde "Festivo" var' 'Geçti' $item.Current.Name
+    }
+    catch {
+        Save-Screen "$Shot-olmadi"
+        Add-Result 'Windows Ayarlar > Uygulamalar > Başlangıç listesi (görsel gözlem)' 'Bulgu' $_.Exception.Message
+    }
+    finally { Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue }
+}
+$script:installed = '1.0.0'
 function Assert-Version([string]$Version) {
     $s = Get-Installed
     Assert ($s -eq "exe=$Version kayıt=$Version kaldırma=$Version") "Beklenen $Version, bulunan: $s"
     $s
 }
-function Invoke-Silent([string]$Setup, [string]$Label, [string]$Tasks = 'startmenuicon') {
+function Invoke-Silent([string]$Setup, [string]$Label, [string]$Tasks = 'startmenuicon', [switch]$PreviousTasks) {
+    $taskArgument = if ($PreviousTasks) { '' } else { "/TASKS=`"$Tasks`"" }   # verilmezse Inno önceki kurulumun görevlerini kullanır
     $log = Join-Path $logs "$Label.log"
-    $p = Start-Process -FilePath $Setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL /LANG=tr /TASKS=`"$Tasks`" /LOG=`"$log`"" -PassThru
+    $p = Start-Process -FilePath $Setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL /LANG=tr $taskArgument /LOG=`"$log`"" -PassThru
     $null = $p.Handle
     if (-not $p.WaitForExit(300000)) { throw "$Label 5 dakikada bitmedi" }
     [pscustomobject]@{ Code = $p.ExitCode; Log = (Get-Content $log -Raw -Encoding UTF8) }
@@ -356,7 +399,7 @@ function Start-SetupUi([string]$Setup, [string]$Prefix, [switch]$AllPages) {
     Add-Result "Festivo kurulum ekranı açılıyor ($Prefix)" 'Geçti'
     Start-Sleep -Seconds 4
     Save-Screen "$Prefix-1-karsilama" $w
-    $action = '^(Kur|Güncelle)$'; $acceptHint = '^Devam etmek için lisans sözleşmesini kabul edin\.$'
+    $action = '^(Kur|Güncelle)$'; $acceptHint = '^Devam etmek için lisans sözleşmesini kabul et\.$'
     if ($AllPages) {
         Test-That 'Sözleşme kabul edilmeden kurulum başlamıyor' {
             Assert (-not (Wait-Element $w $action 'Button').Current.IsEnabled) 'Kur düğmesi kabulden önce etkin'
@@ -382,11 +425,21 @@ function Start-SetupUi([string]$Setup, [string]$Prefix, [switch]$AllPages) {
     Invoke-Button $w $action
     [pscustomobject]@{ Process = $p; Window = $w }
 }
-function Complete-SetupUi($Ui, [string]$Prefix) {
+function Complete-SetupUi($Ui, [string]$Prefix, [bool]$ExpectStartup = $false, [switch]$TurnOnStartup) {
     Start-Sleep -Seconds 2
     Save-Screen "$Prefix-5-kuruluyor" $Ui.Window
     [void](Wait-Element $Ui.Window '^Bitir$' 'Button' 240)
     Save-Screen "$Prefix-6-bitti" $Ui.Window
+    # Son ekrandaki "Windows ile başlat": yeni kurulumda kapalı, yükseltmede kullanıcının seçimi; dokunulmazsa kayıt değişmez
+    $is = Get-Toggle $Ui.Window $startupName
+    Assert ($is -eq $ExpectStartup) "Son ekranda Windows ile başlat $(if ($is) { 'açık' } else { 'kapalı' }) geldi"
+    Assert ((Test-RunEntry) -eq $ExpectStartup) 'Son ekran açılınca başlangıç kaydı beklenenden farklı'
+    if ($TurnOnStartup) {
+        Set-Toggle $Ui.Window $startupName $true; Start-Sleep 1; Assert-RunHere
+        Set-Toggle $Ui.Window $startupName $false; Start-Sleep 1; Assert (-not (Test-RunEntry)) 'Kapatınca kayıt silinmedi'
+        Set-Toggle $Ui.Window $startupName $true; Start-Sleep 1; Assert-RunHere
+        Save-Screen "$Prefix-7-baslangic-acik" $Ui.Window
+    }
     Set-Toggle $Ui.Window "^Festivo'yu şimdi aç$" $false
     Invoke-Button $Ui.Window '^Bitir$'
     Assert $Ui.Process.WaitForExit(30000) 'Kurulum süreci kapanmadı'
@@ -413,8 +466,8 @@ function Start-Classic([string]$Setup, [string]$Label) {
     Step-Classic $p $Label
 }
 # Etkileşimli kurulum: Festivo ekranı; açılmazsa (ayrıca "Kaldı" yazılır) kullanıcının göreceği klasik sihirbaz
-function Install-Interactive($Ui, [string]$Setup, [string]$Prefix) {
-    if ($Ui) { Complete-SetupUi $Ui $Prefix; return 'Festivo kurulum ekranıyla' }
+function Install-Interactive($Ui, [string]$Setup, [string]$Prefix, [bool]$ExpectStartup = $false, [switch]$TurnOnStartup) {
+    if ($Ui) { Complete-SetupUi $Ui $Prefix $ExpectStartup -TurnOnStartup:$TurnOnStartup; return 'Festivo kurulum ekranıyla' }
     $c = Start-Classic $Setup "$Prefix-klasik"
     Assert ($null -eq $c.Dialog) '"Festivo açık" iletisi çıktı: Festivo kapanmadı'
     Assert ($c.Process.ExitCode -eq 0) "Çıkış kodu $($c.Process.ExitCode)"
@@ -442,6 +495,7 @@ function Test-Removed([string]$Name) {
     Test-That $Name {
         $left = @($app, 'HKCU:\Software\Festivo', $uninstallKey, $startMenu, $desktopLink | Where-Object { Test-Path $_ })
         if (Test-RunEntry) { $left += "$runKey\Festivo" }
+        if ((Get-ApprovedText) -ne 'yok') { $left += "$approvedKey\Festivo" }
         Assert ($left.Count -eq 0) ("Kalan: " + ($left -join ', '))
         'program klasörü, kısayollar, HKCU kayıtları ve başlangıç kaydı silinmiş'
     }
@@ -471,12 +525,28 @@ try {
                 'asInvoker'
             }
             $ui = Start-SetupUi $setup100 'kurulum' -AllPages
-            Test-That '1.0.0 etkileşimli kuruldu' { Install-Interactive $ui $setup100 'kurulum'; Assert-Version '1.0.0' }
+            Test-That '1.0.0 etkileşimli kuruldu' { Install-Interactive $ui $setup100 'kurulum' -TurnOnStartup; Assert-Version '1.0.0' }
+            Test-That 'Son ekrandaki Windows ile başlat: varsayılan kapalı, açınca kayıt oluştu' {
+                Assert-RunHere
+                $v = (Get-Item $exe).VersionInfo
+                Assert ($v.FileDescription -eq 'Festivo') "Listede görünecek ad: $($v.FileDescription)"
+                Assert ($null -ne [Drawing.Icon]::ExtractAssociatedIcon($exe)) 'Festivo.exe simgesi yok'
+                'kapalı geldi, kayıt yoktu; aç-kapa-aç denendi; ad "Festivo", simge var'
+            }
+            Test-WindowsList 'windows-baslangic-listesi'
             Test-InstalledFiles
             Test-SystemTraces 'Kurulumdan sonra sistem genelinde iz yok' $traces
             New-UserData
+            Test-AppSwitch 'Kurulumda açılan başlangıç Festivo ayarında açık görünüyor' $true 'ayar-acik'
+            Set-Approved 3   # Windows Ayarlar'da anahtarı kapatmanın yaptığı iş
+            Test-AppSwitch 'Windows''tan kapatılınca Festivo ayarı kapalı gösteriyor' $false 'ayar-windowstan-kapali'
+            Set-Approved 2
+            Test-AppSwitch 'Windows''tan yeniden açılınca Festivo ayarı açık gösteriyor' $true 'ayar-yeniden-acik'
+            foreach ($n in 'settings.json', 'profiles', 'ornament-photos') { Remove-Item (Join-Path $baseline $n) -Recurse -Force; Copy-Item (Join-Path $data $n) $baseline -Recurse }
             $before = Get-DataHashes
-            $r = Invoke-Silent $setup101 'yukselt-1.0.1'
+            $r = Invoke-Silent $setup101 'yukselt-1.0.1' -PreviousTasks
+            $script:installed = '1.0.1'
+            Test-That 'Yükseltme açık başlangıç seçimini korudu' { Assert-RunHere; Assert ((Get-ApprovedText) -eq '020000000000000000000000') (Get-ApprovedText); 'kayıt aynı' }
             Test-That 'Festivo kapalıyken 1.0.1 sessiz yükseltme' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; 'çıkış kodu 0'; Assert-Version '1.0.1' }
             Test-DataBytes 'Yükseltmeden sonra veriler birebir aynı' $before
             Test-InstalledFiles
@@ -487,7 +557,10 @@ try {
             New-UserData
             $before = Get-DataHashes
             $f = Start-Festivo '1.0.0'
+            Set-ItemProperty $runKey -Name Festivo -Value "`"$exe`" --background"; Set-Approved 3
             $r = Invoke-Silent $setup101 'yukselt-1.0.1'
+            Test-That 'Windows''tan kapatılmış başlangıç yükseltmede kapalı kaldı' { Assert-RunHere; Assert ((Get-ApprovedText) -eq '030000000000000000000000') (Get-ApprovedText); 'Windows işareti (03) aynı' }
+            Remove-ItemProperty $runKey -Name Festivo; Remove-ItemProperty $approvedKey -Name Festivo
             Test-That 'Festivo açıkken 1.0.1 sessiz yükseltme' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; 'çıkış kodu 0'; Assert-Version '1.0.1' }
             Test-That 'Festivo nazikçe kapandı' {
                 Assert $f.Process.WaitForExit(5000) 'Festivo hâlâ açık'
@@ -507,6 +580,7 @@ try {
             $f = Start-Festivo '1.0.0'
             $ui = Start-SetupUi $setup101 'guncelleme'
             Test-That 'Festivo açıkken etkileşimli 1.0.1 yükseltmesi' { Install-Interactive $ui $setup101 'guncelleme'; Assert-Version '1.0.1' }
+            Test-That 'Kapalı başlangıç seçimi ekranlı yükseltmede kapalı kaldı' { Assert (-not (Test-RunEntry)) 'Başlangıç kaydı oluştu'; 'kayıt yok' }
             Test-That 'Festivo nazikçe kapandı' {
                 Assert $f.Process.WaitForExit(5000) 'Festivo hâlâ açık'
                 Assert ($f.Process.ExitCode -eq 0) "Çıkış kodu $($f.Process.ExitCode) (zorla kapatılmış olabilir)"
@@ -619,8 +693,11 @@ try {
                 Assert (Test-RunEntry) 'Başlangıç kaydı yok'
             }
             New-UserData
-            $r = Invoke-Silent $setup101 'yukselt-1.0.1' $tasks
+            Remove-ItemProperty $runKey -Name Festivo   # kullanıcı kurulumdan sonra Festivo ayarından kapattı
+            $r = Invoke-Silent $setup101 'yukselt-1.0.1' -PreviousTasks
             Test-That '1.0.1 yükseltmesi' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; Assert-Version '1.0.1' }
+            Test-That 'Kurulumda açılıp sonra kapatılan başlangıç yükseltmede geri gelmedi' { Assert (-not (Test-RunEntry)) 'Kayıt geri geldi'; 'kayıt yok' }
+            Set-ItemProperty $runKey -Name Festivo -Value "`"$exe`" --background"; Set-Approved 2   # kaldırma ikisini de temizlemeli
             $before = Get-DataHashes
 
             Test-That 'Kaldırma, iletide "Hayır" (veriyi koru)' { Invoke-Uninstall $false 'kaldir-koru'; 'tamamlandı' }
