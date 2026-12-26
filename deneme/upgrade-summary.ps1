@@ -10,7 +10,7 @@ foreach ($s in $scenarios) {
 # Bu makinede denenemeyenler: "geçti" sanılmasın diye her raporda yazılır.
 $rows += @(
     @('Windows 10 ve Windows 11 istemcisi', 'GitHub makinesi Windows Server'),
-    @('Standart kullanıcıda yönetici izni penceresi çıkmaması', 'Makinenin kullanıcısı yönetici ve UAC kapalı; yalnız kurulumun asInvoker bildirimi denetlendi'),
+    @('Standart kullanıcıda yönetici izni penceresi çıkmaması', 'Makinenin kullanıcısı hep yönetici yetkisiyle çalışır; yalnız kurulumun asInvoker bildirimi denetlendi'),
     @('SmartScreen uyarısı (imzasız kurulum)', 'Dosyalar internetten indirilmiş işareti taşımıyor'),
     @('Türkçe Windows''ta ileti düğmelerinin Türkçe görünmesi', 'Düğme yazısını Windows verir; makine İngilizce'),
     @('Gerçek ekran kartı, yüksek DPI, birden çok ekran', 'Sanal makine, tek ekran')

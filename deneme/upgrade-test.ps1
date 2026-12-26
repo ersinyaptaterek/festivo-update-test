@@ -573,7 +573,7 @@ try {
             }
             Test-RunAsAdmin
             $ui = Start-SetupUi $setup100 'kurulum' -AllPages
-            Test-That 'UAC''ı kapalı yönetici makinesinde kurulum engellenmiyor' {
+            Test-That 'Hep yönetici yetkisiyle çalışan makinede kurulum engellenmiyor' {
                 Assert ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) 'Deneme kullanıcısı yükseltilmiş yönetici değil'
                 $lua = Get-ItemPropertyValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' EnableLUA
                 Assert (Select-String -LiteralPath (Join-Path $logs 'kurulum-ekran.log') -Pattern 'Yetki belirteci türü: 1$' -Quiet) 'Belirteç türü 1 değil'
