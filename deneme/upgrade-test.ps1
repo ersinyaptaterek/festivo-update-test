@@ -300,12 +300,15 @@ function New-UserData {
     New-Item -ItemType Directory $baseline | Out-Null
     foreach ($n in 'settings.json', 'profiles', 'ornament-photos') { Copy-Item (Join-Path $data $n) $baseline -Recurse }
 }
+# 1.0.1'in ayar dosyasına eklediği, 1.0.0'da olmayan alanlar. Yalnız BOŞ eklenirse fark sayılmaz; dolu gelirse veya başka bir alan değişirse deneme kalır.
+$newEmptyFields = @('settings.json/imagesToClean: yok → []')
 function Test-DataContent([string]$Name) {
     Test-That $Name {
         $diff = @([JsonDiff]::Files((Join-Path $baseline 'settings.json'), (Join-Path $data 'settings.json')) | ForEach-Object { "settings.json$_" })
         foreach ($d in 'profiles', 'ornament-photos') { $diff += @(Compare-Hashes (Get-Hashes (Join-Path $baseline $d)) (Get-Hashes (Join-Path $data $d)) | ForEach-Object { "$d\$_ değişti" }) }
+        $added = @($diff | Where-Object { $_ -cin $newEmptyFields }); $diff = @($diff | Where-Object { $_ -cnotin $newEmptyFields })
         Assert ($diff.Count -eq 0) (($diff | Select-Object -First 8) -join ' | ')
-        'ayarlar, tasarım, 3 profil ve fotoğraf aynı'
+        "ayarlar, tasarım, 3 profil ve fotoğraf aynı$(if ($added.Count) { " (yeni boş alan: $($added -join ', '))" })"
     }
 }
 function Test-DataBytes([string]$Name, $Before, [switch]$SettingsMayChange) {
