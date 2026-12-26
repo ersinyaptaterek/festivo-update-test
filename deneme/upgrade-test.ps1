@@ -514,6 +514,40 @@ function Test-Removed([string]$Name) {
     }
 }
 
+# Yönetici olarak açılma (GUV-01): tam belirteç taklidiyle derlenen kurulum 7 dilde iletiyi gösterir, hiçbir şey çıkarmadan kapanır.
+function Test-RunAsAdmin {
+    $probe = Join-Path $PSScriptRoot 'Festivo-Setup-yonetici.exe'
+    $texts = Get-Content (Join-Path $PSScriptRoot 'yonetici-iletisi.json') -Raw -Encoding utf8 | ConvertFrom-Json
+    foreach ($lang in $texts.PSObject.Properties) {
+        Test-That "Yönetici olarak açılınca ileti gösterip kapanıyor ($($lang.Name))" {
+            # /NOFESTIVOUI bir dilde: klasik sihirbaz yolu da kapalı olmalı
+            $log = Join-Path $logs "yonetici-$($lang.Name).log"
+            $p = Start-Process $probe -PassThru -ArgumentList "/LANG=$($lang.Name) /LOG=`"$log`" $(if ($lang.Name -eq 'en') { '/NOFESTIVOUI' })"
+            $null = $p.Handle
+            try {
+                $first = ($lang.Value -split "`n")[0]
+                $d = Wait-Until { Find-Dialog ([regex]::Escape($first)) '.' } 30 'İleti görünmedi'
+                Assert ((($d.Text -replace '\s+', ' ')).Contains(($lang.Value -replace '\s+', ' '))) "İleti eksik: $($d.Text)"
+                Save-Screen "yonetici-$($lang.Name)" $d.Window.Handle
+                Click-Dialog $d
+                Assert ($p.WaitForExit(15000)) 'Kurulum kapanmadı'
+            }
+            finally { if (-not $p.HasExited) { $p.Kill($true) } }
+            Assert ($p.ExitCode -eq 1) "Çıkış kodu $($p.ExitCode)"
+            Assert (-not (Test-Path $app) -and -not (Test-Path 'HKCU:\Software\Festivo')) 'Kurulum iz bıraktı'
+            Assert (Select-String -LiteralPath $log -Pattern 'hiçbir dosya çıkarılmadan durdu' -Quiet) 'Günlükte durma kaydı yok'
+            "ileti tam, çıkış kodu 1, iz yok"
+        }
+    }
+    Test-That 'Yönetici olarak açılan sessiz kurulum engellenmiyor' {
+        $dir = Join-Path $env:TEMP 'festivo-yonetici-sessiz'
+        $p = Start-Process $probe -PassThru -Wait -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /PORTABLE=1 /DIR=`"$dir`" /LOG=`"$(Join-Path $logs 'yonetici-sessiz.log')`""
+        Assert ($p.ExitCode -eq 0 -and (Test-Path (Join-Path $dir 'Festivo.exe'))) "Çıkış kodu $($p.ExitCode)"
+        Remove-Item $dir -Recurse -Force
+        'çıkış kodu 0'
+    }
+}
+
 # ---------------------------------------------------------------- senaryolar
 try {
     [void][Desktop]::SetProcessDPIAware()
@@ -537,7 +571,15 @@ try {
                 }
                 'asInvoker'
             }
+            Test-RunAsAdmin
             $ui = Start-SetupUi $setup100 'kurulum' -AllPages
+            Test-That 'UAC''ı kapalı yönetici makinesinde kurulum engellenmiyor' {
+                Assert ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) 'Deneme kullanıcısı yükseltilmiş yönetici değil'
+                $lua = Get-ItemPropertyValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' EnableLUA
+                Assert (Select-String -LiteralPath (Join-Path $logs 'kurulum-ekran.log') -Pattern 'Yetki belirteci türü: 1$' -Quiet) 'Belirteç türü 1 değil'
+                Assert ($null -ne $ui) 'Kurulum ekranı açılmadı'
+                "EnableLUA=$lua, belirteç türü 1 (varsayılan), Festivo ekranı açıldı"
+            }
             Test-That '1.0.0 etkileşimli kuruldu' { Install-Interactive $ui $setup100 'kurulum' -TurnOnStartup; Assert-Version '1.0.0' }
             Test-That 'Son ekrandaki Windows ile başlat: varsayılan kapalı, açınca kayıt oluştu' {
                 Assert-RunHere

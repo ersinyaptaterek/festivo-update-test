@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
-  "id": "686e9ffc-9260-410b-83d2-5b04c4e5b623",
-  "name": "\u0130kinci profil",
-  "favorite": false,
-  "createdUtc": "2026-12-26T15:37:31.9420277+00:00",
-  "modifiedUtc": "2026-12-26T15:37:31.9420282+00:00",
+  "id": "678ee807-57b7-4387-b0f3-8c8facb82ba2",
+  "name": "Y\u00FCkseltme profili A\u011Fa\u00E7",
+  "favorite": true,
+  "createdUtc": "2026-12-26T16:28:34.2995947+00:00",
+  "modifiedUtc": "2026-12-26T16:28:34.299595+00:00",
   "scene": {
     "schemaVersion": 1,
-    "id": "6417da6a-ceb9-44f6-9c7d-9d1a48140059",
+    "id": "5cb4d546-f61b-4986-8d63-a0e1f9f52da0",
     "name": "Classic Christmas",
     "objects": [
       {
@@ -62,7 +62,7 @@
           ]
         },
         "needleTint": null,
-        "id": "722eece1-447e-41e9-9e23-eed0da2f92eb",
+        "id": "dcd091e2-1b8d-4512-959f-1ed922c99976",
         "monitorId": "primary",
         "x": 0.885,
         "y": 0.985,
@@ -105,7 +105,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "4eba2641-eeb7-4bb1-8114-36c1e05a6485",
+        "id": "420d59f3-f20a-44f6-a050-3370e72a65bf",
         "monitorId": "primary",
         "x": 0.5,
         "y": 0.5,
@@ -115,7 +115,7 @@
         "visible": true,
         "locked": false,
         "opacity": 1,
-        "parentId": "722eece1-447e-41e9-9e23-eed0da2f92eb",
+        "parentId": "dcd091e2-1b8d-4512-959f-1ed922c99976",
         "assetRef": null,
         "animation": {
           "speed": 1,
@@ -148,7 +148,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "0830ed7e-184f-4083-8de4-35e9b9147c1d",
+        "id": "2ed2bf85-dda6-44f4-931b-31a6e86080b7",
         "monitorId": "primary",
         "x": 0,
         "y": 0,
@@ -169,7 +169,7 @@
     ],
     "snow": {
       "enabled": true,
-      "density": 33,
+      "density": 77,
       "speed": 1,
       "size": 1,
       "wind": 0.4,
@@ -201,7 +201,7 @@
     "treesEnabled": true,
     "decorsEnabled": true,
     "textEnabled": true,
-    "modifiedUtc": "2026-12-26T15:37:31.638518+00:00"
+    "modifiedUtc": "2026-12-26T16:28:34.2699659+00:00"
   },
   "monitors": [],
   "monitorScope": "primary",
