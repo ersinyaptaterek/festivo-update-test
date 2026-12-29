@@ -302,7 +302,7 @@ function New-UserData {
     foreach ($n in 'settings.json', 'profiles', 'ornament-photos') { Copy-Item (Join-Path $data $n) $baseline -Recurse }
 }
 # Yeni sürümün ayar dosyasına eklediği, eskisinde olmayan alanlar ('settings.json/ad: yok → []' biçiminde). Yalnız BOŞ eklenirse fark sayılmaz; dolu gelirse veya başka bir alan değişirse deneme kalır.
-$newEmptyFields = @()   # 1.1.0 yeni alan eklemedi
+$newEmptyFields = @('settings.json/previewBackdrop: yok → ""')   # 1.1.0: önizleme arka planı seçilmedi
 function Test-DataContent([string]$Name) {
     Test-That $Name {
         $diff = @([JsonDiff]::Files((Join-Path $baseline 'settings.json'), (Join-Path $data 'settings.json')) | ForEach-Object { "settings.json$_" })
