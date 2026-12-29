@@ -4,17 +4,18 @@
 
 .DESCRIPTION
   Gerçek kurulum dosyalarını çalıştırır, gerçek pencereleri kullanır. Her senaryo ayrı makinede çalışır:
-    kapali        1.0.0 kurulum ekranıyla kurulur, veri oluşturulur, Festivo kapalıyken 1.0.1 sessiz kurulur
-    acik-sessiz   Festivo açıkken 1.0.1 sessiz kurulur (Festivo nazikçe kapanmalı)
-    acik-ekranli  Festivo açıkken 1.0.1 kurulum ekranıyla kurulur
+    kapali        1.0.1 kurulum ekranıyla kurulur, veri oluşturulur, Festivo kapalıyken 1.1.0 sessiz kurulur
+    acik-sessiz   Festivo açıkken 1.1.0 sessiz kurulur (Festivo nazikçe kapanmalı)
+    acik-ekranli  Festivo açıkken 1.1.0 kurulum ekranıyla kurulur
     kapanmiyor    Festivo dondurulur (kapanma isteğine yanıt veremez): sessiz → kod 7; klasik → Yeniden dene / İptal; kurulum ekranı → hata sayfası
+    uygulama-ici  1.0.9 deneme sürümündeki "Şimdi güncelle" ile, bu deponun imzalı 1.1.0 sürümüne geçiş (indirme, doğrulama, kurulum, yeniden açılış)
     kaldirma      veriyi koruyarak (iletide Hayır ve sessiz) ve silerek (Evet) kaldırma, sistem genelinde iz denetimi
   -Seed: örnek veri klasörü. -Expected: kurulan klasörde bulunması gereken dosyalar (yol + SHA-256).
   Sonuçlar -Out altına: sonuc.json, png/, log/. "Kaldı" varsa çıkış kodu 1. "Bulgu": deneme beklentisi değil, karar bekleyen gözlem.
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('kapali', 'acik-sessiz', 'acik-ekranli', 'kapanmiyor', 'kaldirma')][string]$Scenario,
+    [Parameter(Mandatory)][ValidateSet('kapali', 'acik-sessiz', 'acik-ekranli', 'kapanmiyor', 'kaldirma', 'uygulama-ici')][string]$Scenario,
     [Parameter(Mandatory)][string]$Setups,
     [Parameter(Mandatory)][string]$Seed,
     [Parameter(Mandatory)][string]$Expected,
@@ -36,8 +37,8 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, Sy
 $Out = (New-Item -ItemType Directory -Force $Out).FullName   # kaldırıcı geçici klasörden çalışır: günlük yolu tam olmalı
 $png = Join-Path $Out 'png'; $logs = Join-Path $Out 'log'
 New-Item -ItemType Directory -Force $png, $logs | Out-Null
-$setup100 = (Resolve-Path (Join-Path $Setups 'Festivo-Setup-1.0.0-x64.exe')).Path
-$setup101 = (Resolve-Path (Join-Path $Setups 'Festivo-Setup-1.0.1-x64.exe')).Path
+$setupOld = (Resolve-Path (Join-Path $Setups 'Festivo-Setup-1.0.1-x64.exe')).Path
+$setupNew = (Resolve-Path (Join-Path $Setups 'Festivo-Setup-1.1.0-x64.exe')).Path
 $app = Join-Path $env:LOCALAPPDATA 'Programs\Festivo'
 $data = Join-Path $env:LOCALAPPDATA 'Festivo'
 $exe = Join-Path $app 'Festivo.exe'
@@ -230,7 +231,7 @@ function Test-WindowsList([string]$Shot) {
     }
     finally { Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue }
 }
-$script:installed = '1.0.0'
+$script:installed = '1.0.1'
 function Assert-Version([string]$Version) {
     $s = Get-Installed
     Assert ($s -eq "exe=$Version kayıt=$Version kaldırma=$Version") "Beklenen $Version, bulunan: $s"
@@ -273,25 +274,25 @@ function Test-SystemTraces([string]$Name, $Before) {
 }
 
 # ---------------------------------------------------------------- ortak adımlar
-function Install-100 {
-    $r = Invoke-Silent $setup100 'kur-1.0.0'
-    Test-That '1.0.0 sessiz kurulum' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; Assert-Version '1.0.0' }
+function Install-Old {
+    $r = Invoke-Silent $setupOld 'kur-1.0.1'
+    Test-That '1.0.1 sessiz kurulum' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; Assert-Version '1.0.1' }
 }
-# Ayar + profil + tasarım + fotoğraf: uygulamanın depolama koduyla önceden yazılmış örnek veri kopyalanır; kurulu 1.0.0 açılır, veriyi okuduğu görülür,
-# panelden bir profil daha kaydedilir ve Festivo kapatılır. Karşılaştırmanın temeli 1.0.0'ın bıraktığı hâldir.
+# Ayar + profil + tasarım + fotoğraf: uygulamanın depolama koduyla önceden yazılmış örnek veri kopyalanır; kurulu 1.0.1 açılır, veriyi okuduğu görülür,
+# panelden bir profil daha kaydedilir ve Festivo kapatılır. Karşılaştırmanın temeli 1.0.1'ın bıraktığı hâldir.
 function New-UserData {
     if (Test-Path $data) { Remove-Item $data -Recurse -Force }
     Copy-Item $Seed $data -Recurse
-    Test-That '1.0.0 veriyi okuyor; panelden profil kaydedildi' {
-        $f = Start-Festivo '1.0.0'
-        Save-Screen 'panel-1.0.0' $f.Window
+    Test-That '1.0.1 veriyi okuyor; panelden profil kaydedildi' {
+        $f = Start-Festivo '1.0.1'
+        Save-Screen 'panel-1.0.1' $f.Window
         Open-Page $f.Window 'Profiller'
         [void](Wait-Element $f.Window 'Yükseltme profili Ağaç' '')
         (Wait-Element $f.Window '^Yeni profil adı$' 'Edit').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($uiProfile)
         Invoke-Button $f.Window '^Yeni profil olarak kaydet$'
         [void](Wait-Element $f.Window "^$uiProfile$" '')
         Start-Sleep -Seconds 2
-        Save-Screen 'profiller-1.0.0' $f.Window
+        Save-Screen 'profiller-1.0.1' $f.Window
         Stop-Festivo $f
         $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | ')
         "$(@(Get-ChildItem (Join-Path $data 'profiles') -Filter *.json).Count) profil, $(@(Get-ChildItem (Join-Path $data 'ornament-photos')).Count) fotoğraf"
@@ -300,8 +301,8 @@ function New-UserData {
     New-Item -ItemType Directory $baseline | Out-Null
     foreach ($n in 'settings.json', 'profiles', 'ornament-photos') { Copy-Item (Join-Path $data $n) $baseline -Recurse }
 }
-# 1.0.1'in ayar dosyasına eklediği, 1.0.0'da olmayan alanlar. Yalnız BOŞ eklenirse fark sayılmaz; dolu gelirse veya başka bir alan değişirse deneme kalır.
-$newEmptyFields = @('settings.json/imagesToClean: yok → []')
+# Yeni sürümün ayar dosyasına eklediği, eskisinde olmayan alanlar ('settings.json/ad: yok → []' biçiminde). Yalnız BOŞ eklenirse fark sayılmaz; dolu gelirse veya başka bir alan değişirse deneme kalır.
+$newEmptyFields = @()   # 1.1.0 yeni alan eklemedi
 function Test-DataContent([string]$Name) {
     Test-That $Name {
         $diff = @([JsonDiff]::Files((Join-Path $baseline 'settings.json'), (Join-Path $data 'settings.json')) | ForEach-Object { "settings.json$_" })
@@ -311,9 +312,12 @@ function Test-DataContent([string]$Name) {
         "ayarlar, tasarım, 3 profil ve fotoğraf aynı$(if ($added.Count) { " (yeni boş alan: $($added -join ', '))" })"
     }
 }
-function Test-DataBytes([string]$Name, $Before, [switch]$SettingsMayChange) {
+function Select-Hashes($Hashes, [string]$Pattern) { $h = [ordered]@{}; foreach ($k in $Hashes.Keys) { if ($k -match $Pattern) { $h[$k] = $Hashes[$k] } }; $h }
+# -Subset: yalnız $Before'daki dosyalar (güncelleme kendi kayıtlarını ekler)
+function Test-DataBytes([string]$Name, $Before, [switch]$SettingsMayChange, [switch]$Subset) {
     Test-That $Name {
-        $diff = @(Compare-Hashes $Before (Get-DataHashes))
+        $now = Get-DataHashes; $diff = @(Compare-Hashes $Before $now)
+        if ($Subset) { $diff = @($diff | Where-Object { $_ -in $Before.Keys }) }
         if ($SettingsMayChange) { $diff = @($diff | Where-Object { $_ -notmatch '^settings\.json(\.bak)?$' }) }
         Assert ($diff.Count -eq 0) ("Değişen dosya: " + ($diff -join ', '))
         "$($Before.Count) dosyanın SHA-256 değeri aynı$(if ($SettingsMayChange) { ' (settings.json içerik olarak denetlendi)' })"
@@ -568,14 +572,14 @@ try {
         'kapali' {
             $traces = @(Get-SystemTraces)
             Test-That 'Kurulum dosyaları yönetici izni istemiyor (bildirim asInvoker)' {
-                foreach ($s in $setup100, $setup101) {
+                foreach ($s in $setupOld, $setupNew) {
                     $levels = @([regex]::Matches([Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($s)), 'requestedExecutionLevel\s+level="(\w+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
                     Assert (($levels -join ',') -eq 'asInvoker') "$(Split-Path $s -Leaf): $($levels -join ',')"
                 }
                 'asInvoker'
             }
             Test-RunAsAdmin
-            $ui = Start-SetupUi $setup100 'kurulum' -AllPages
+            $ui = Start-SetupUi $setupOld 'kurulum' -AllPages
             Test-That 'Hep yönetici yetkisiyle çalışan makinede kurulum engellenmiyor' {
                 Assert ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) 'Deneme kullanıcısı yükseltilmiş yönetici değil'
                 $lua = Get-ItemPropertyValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' EnableLUA
@@ -583,7 +587,7 @@ try {
                 Assert ($null -ne $ui) 'Kurulum ekranı açılmadı'
                 "EnableLUA=$lua, belirteç türü 1 (varsayılan), Festivo ekranı açıldı"
             }
-            Test-That '1.0.0 etkileşimli kuruldu' { Install-Interactive $ui $setup100 'kurulum' -TurnOnStartup; Assert-Version '1.0.0' }
+            Test-That '1.0.1 etkileşimli kuruldu' { Install-Interactive $ui $setupOld 'kurulum' -TurnOnStartup; Assert-Version '1.0.1' }
             Test-That 'Son ekrandaki Windows ile başlat: varsayılan kapalı, açınca kayıt oluştu' {
                 Assert-RunHere
                 $v = (Get-Item $exe).VersionInfo
@@ -602,24 +606,24 @@ try {
             Test-AppSwitch 'Windows''tan yeniden açılınca Festivo ayarı açık gösteriyor' $true 'ayar-yeniden-acik'
             foreach ($n in 'settings.json', 'profiles', 'ornament-photos') { Remove-Item (Join-Path $baseline $n) -Recurse -Force; Copy-Item (Join-Path $data $n) $baseline -Recurse }
             $before = Get-DataHashes
-            $r = Invoke-Silent $setup101 'yukselt-1.0.1' -PreviousTasks
-            $script:installed = '1.0.1'
+            $r = Invoke-Silent $setupNew 'yukselt-1.1.0' -PreviousTasks
+            $script:installed = '1.1.0'
             Test-That 'Yükseltme açık başlangıç seçimini korudu' { Assert-RunHere; Assert ((Get-ApprovedText) -eq '020000000000000000000000') (Get-ApprovedText); 'kayıt aynı' }
-            Test-That 'Festivo kapalıyken 1.0.1 sessiz yükseltme' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; 'çıkış kodu 0'; Assert-Version '1.0.1' }
+            Test-That 'Festivo kapalıyken 1.1.0 sessiz yükseltme' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; 'çıkış kodu 0'; Assert-Version '1.1.0' }
             Test-DataBytes 'Yükseltmeden sonra veriler birebir aynı' $before
             Test-InstalledFiles
-            Test-Opens '1.0.1' 'yukseltme-sonrasi'
+            Test-Opens '1.1.0' 'yukseltme-sonrasi'
         }
         'acik-sessiz' {
-            Install-100
+            Install-Old
             New-UserData
             $before = Get-DataHashes
-            $f = Start-Festivo '1.0.0'
+            $f = Start-Festivo '1.0.1'
             Set-RunHere; Set-Approved 3
-            $r = Invoke-Silent $setup101 'yukselt-1.0.1'
+            $r = Invoke-Silent $setupNew 'yukselt-1.1.0'
             Test-That 'Windows''tan kapatılmış başlangıç yükseltmede kapalı kaldı' { Assert-RunHere; Assert ((Get-ApprovedText) -eq '030000000000000000000000') (Get-ApprovedText); 'Windows işareti (03) aynı' }
             Remove-ItemProperty $runKey -Name Festivo; Remove-ItemProperty $approvedKey -Name Festivo
-            Test-That 'Festivo açıkken 1.0.1 sessiz yükseltme' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; 'çıkış kodu 0'; Assert-Version '1.0.1' }
+            Test-That 'Festivo açıkken 1.1.0 sessiz yükseltme' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; 'çıkış kodu 0'; Assert-Version '1.1.0' }
             Test-That 'Festivo nazikçe kapandı' {
                 Assert $f.Process.WaitForExit(5000) 'Festivo hâlâ açık'
                 Assert ($f.Process.ExitCode -eq 0) "Çıkış kodu $($f.Process.ExitCode) (zorla kapatılmış olabilir)"
@@ -629,15 +633,15 @@ try {
             }
             Test-DataBytes 'Yükseltmeden sonra profiller ve fotoğraf birebir aynı' $before -SettingsMayChange
             Test-DataContent 'Yükseltmeden sonra ayarlar ve tasarım aynı'
-            Test-Opens '1.0.1' 'yukseltme-sonrasi'
+            Test-Opens '1.1.0' 'yukseltme-sonrasi'
         }
         'acik-ekranli' {
-            Install-100
+            Install-Old
             New-UserData
             $before = Get-DataHashes
-            $f = Start-Festivo '1.0.0'
-            $ui = Start-SetupUi $setup101 'guncelleme'
-            Test-That 'Festivo açıkken etkileşimli 1.0.1 yükseltmesi' { Install-Interactive $ui $setup101 'guncelleme'; Assert-Version '1.0.1' }
+            $f = Start-Festivo '1.0.1'
+            $ui = Start-SetupUi $setupNew 'guncelleme'
+            Test-That 'Festivo açıkken etkileşimli 1.1.0 yükseltmesi' { Install-Interactive $ui $setupNew 'guncelleme'; Assert-Version '1.1.0' }
             Test-That 'Kapalı başlangıç seçimi ekranlı yükseltmede kapalı kaldı' { Assert (-not (Test-RunEntry)) 'Başlangıç kaydı oluştu'; 'kayıt yok' }
             Test-That 'Festivo nazikçe kapandı' {
                 Assert $f.Process.WaitForExit(5000) 'Festivo hâlâ açık'
@@ -651,25 +655,25 @@ try {
                 $l = @(Get-ChildItem ([IO.Path]::GetTempPath()) -Filter 'Festivo-Setup-*.log'); Assert ($l.Count -gt 0) 'Günlük yok'
                 $l | Copy-Item -Destination $logs; $l.Name
             }
-            Test-Opens '1.0.1' 'yukseltme-sonrasi'
+            Test-Opens '1.1.0' 'yukseltme-sonrasi'
         }
         'kapanmiyor' {
-            Install-100
+            Install-Old
             New-UserData
             $before = Get-DataHashes; $appBefore = Get-Hashes $app
             function Test-OldIntact([string]$When) {
                 Test-That "$When eski sürüm bozulmadı" {
                     $diff = @(Compare-Hashes $appBefore (Get-Hashes $app))
                     Assert ($diff.Count -eq 0) ("Değişen program dosyası: " + ($diff -join ', '))
-                    "$($appBefore.Count) program dosyası aynı"; Assert-Version '1.0.0'
+                    "$($appBefore.Count) program dosyası aynı"; Assert-Version '1.0.1'
                 }
                 Test-DataBytes "$When veriler aynı" $before -SettingsMayChange
             }
             # Gerçek Festivo süreci dondurulur: kapanma isteğini alır ama yanıtlayamaz.
-            $f = Start-Festivo '1.0.0'
+            $f = Start-Festivo '1.0.1'
             Assert ([Desktop]::Suspend($f.Process.Handle) -eq 0) 'Süreç dondurulamadı'
 
-            $r = Invoke-Silent $setup101 'sessiz-kapanmiyor'
+            $r = Invoke-Silent $setupNew 'sessiz-kapanmiyor'
             Test-That 'Kapanmayan Festivo: sessiz kurulum kod 7 ile durdu' {
                 Assert ($r.Code -eq 7) "Çıkış kodu $($r.Code)"
                 Assert ($r.Log -match 'Festivo kapanmadı; sessiz kurulum dosyalara dokunmadan durdu') 'Günlükte beklenen satır yok'
@@ -680,7 +684,7 @@ try {
 
             # Klasik sihirbaz: ileti kutusunda Yeniden dene / İptal
             Test-That 'Kapanmayan Festivo: klasik kurulumda Yeniden dene / İptal görünüyor' {
-                $c = Start-Classic $setup101 'klasik-iptal'
+                $c = Start-Classic $setupNew 'klasik-iptal'
                 Assert ($null -ne $c.Dialog) 'Klasik sihirbazda "Festivo açık" iletisi görünmedi'
                 Save-Screen 'klasik-iletisi' $c.Dialog.Window.Handle
                 $b = @($c.Dialog.Buttons)
@@ -701,11 +705,11 @@ try {
             Test-OldIntact 'Klasik kurulum iptal edilince'
 
             # Festivo'nun kendi kurulum ekranı: hata sayfası
-            $ui = Start-SetupUi $setup101 'ekran-kapanmiyor'
+            $ui = Start-SetupUi $setupNew 'ekran-kapanmiyor'
             $c = $null
             if (-not $ui) {
                 Add-Result 'Kapanmayan Festivo: kurulum ekranı hata sayfasını gösteriyor' 'Kaldı' 'Kurulum ekranı yerine klasik sihirbaza geçildi'
-                $c = Start-Classic $setup101 'klasik-yeniden-dene'
+                $c = Start-Classic $setupNew 'klasik-yeniden-dene'
             }
             else { Test-That 'Kapanmayan Festivo: kurulum ekranı hata sayfasını gösteriyor' {
                 [void](Wait-Element $ui.Window '^Yeniden dene$' 'Button' 60)
@@ -724,7 +728,7 @@ try {
                 'bekleyen kapanma isteğine uydu (kod 0)'
             }
             Test-DataContent 'Durdurulan kurulumlardan sonra ayarlar ve tasarım aynı'
-            Test-That 'Yeniden dene ile 1.0.1 kuruldu' {
+            Test-That 'Yeniden dene ile 1.1.0 kuruldu' {
                 if ($ui) {
                     Invoke-Button $ui.Window '^Yeniden dene$'; Start-Sleep 1
                     Invoke-Button $ui.Window '^(Kur|Güncelle)$'
@@ -737,23 +741,76 @@ try {
                     Start-Sleep -Seconds 5; Stop-Leftover
                     throw 'Festivo kurulum ekranı yerine klasik sihirbaza geçildi (kurulum bununla tamamlandı)'
                 }
-                Assert-Version '1.0.1'
+                Assert-Version '1.1.0'
             }
-            Test-Opens '1.0.1' 'yukseltme-sonrasi'
+            Test-Opens '1.1.0' 'yukseltme-sonrasi'
+        }
+        'uygulama-ici' {
+            $old = '1.0.9'
+            $r = Invoke-Silent (Resolve-Path (Join-Path $Setups "Festivo-Setup-$old-x64.exe")).Path "kur-$old"
+            Test-That "$old deneme sürümü kuruldu" { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; Assert-Version $old }
+            if (Test-Path $data) { Remove-Item $data -Recurse -Force }
+            Copy-Item $Seed $data -Recurse
+            $f = Start-Festivo $old; Stop-Festivo $f   # karşılaştırma temeli: eski sürümün bıraktığı hâl
+            New-Item -ItemType Directory $baseline | Out-Null
+            foreach ($n in 'settings.json', 'profiles', 'ornament-photos') { Copy-Item (Join-Path $data $n) $baseline -Recurse }
+            $before = Get-DataHashes
+            $f = Start-Festivo $old
+            Open-Page $f.Window 'Güncellemeler'
+            Test-That 'Denetim yeni sürümü buluyor ve "Şimdi güncelle" sunuyor' {
+                # GitHub'ın kimliksiz istek sınırı makinenin ortak adresinde dolmuş olabilir: birkaç kez denenir
+                foreach ($try in 1..6) {
+                    Invoke-Button $f.Window '^Güncellemeleri denetle$'
+                    try { [void](Wait-Element $f.Window '^Şimdi güncelle$' 'Button' 20); break } catch { if ($try -eq 6) { throw }; Start-Sleep 30 }
+                }
+                Save-Screen 'guncelleme-hazir' $f.Window
+                [void](Wait-Element $f.Window '1\.1\.0' '')
+                "$try. denemede bulundu"
+            }
+            Test-That 'Şimdi güncelle: indirme yüzdesi görünüyor, Festivo kendisi kapanıyor' {
+                Invoke-Button $f.Window '^Şimdi güncelle$'
+                $seen = [Collections.Generic.List[string]]::new(); $sw = [Diagnostics.Stopwatch]::StartNew()
+                while (-not $f.Process.HasExited -and $sw.Elapsed.TotalSeconds -lt 300) {
+                    try { $e = Find-Element $f.Window '^%\d+$' 'Text'; if ($e -and -not $seen.Contains($e.Current.Name)) { $seen.Add($e.Current.Name); if ($seen.Count -in 1, 4) { Save-Screen "indiriliyor-$($seen.Count)" $f.Window } } } catch { }
+                    Start-Sleep -Milliseconds 100
+                }
+                Save-Screen 'kurulum-basladi'
+                Assert $f.Process.HasExited 'Festivo kapanmadı'
+                Assert ($f.Process.ExitCode -eq 0) "Çıkış kodu $($f.Process.ExitCode)"
+                Assert ($seen.Count -gt 0) 'Yüzde hiç görünmedi'
+                "görülen: $($seen -join ' ')"
+            }
+            Test-That '1.1.0 üzerine kuruldu ve Festivo yeniden açıldı' {
+                Start-Sleep 1; Save-Screen 'kurulum-suruyor'
+                $p = Wait-Until { Get-Process Festivo -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.Id -ne $f.Process.Id } | Select-Object -First 1 } 240 'Festivo yeniden açılmadı'
+                [void](Wait-Until { (Get-NewLog) -match 'Festivo başlıyor\. Sürüm 1\.1\.0\b' } 60 'Yeniden açılan sürüm 1.1.0 değil')
+                Start-Sleep 5; Save-Screen 'yeniden-acildi'
+                Assert-Version '1.1.0'
+                Stop-Leftover
+                'yeniden açıldı'
+            }
+            Get-ChildItem (Join-Path $data 'updates') -Filter 'setup-*.log' -ErrorAction SilentlyContinue | Copy-Item -Destination $logs
+            Test-That 'Güncelleme geçmişinde başarılı kayıt var, bekleyen işlem yok' {
+                Assert ([bool]((Get-NewLog) -match 'Önceki güncelleme sonucu: "?Succeeded')) 'Günlükte başarılı sonuç yok'
+                'Succeeded'
+            }
+            Test-DataBytes 'Güncellemeden sonra profiller ve fotoğraf birebir aynı' (Select-Hashes $before '^(profiles|ornament-photos)\\') -Subset
+            $e = Get-NewLog | Where-Object { $_ -match ' \[(ERR|FTL)\] ' }
+            Test-That 'Güncelleme boyunca günlükte hata yok' { Assert (@($e).Count -eq 0) (@($e) -join ' | ') ; 'temiz' }
         }
         'kaldirma' {
             $traces = @(Get-SystemTraces)
             $tasks = 'startmenuicon,desktopicon,startup'
-            $r = Invoke-Silent $setup100 'kur-1.0.0' $tasks
-            Test-That '1.0.0 kurulumu (Başlat, masaüstü, başlangıç kaydı açık)' {
-                Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; Assert-Version '1.0.0'
+            $r = Invoke-Silent $setupOld 'kur-1.0.1' $tasks
+            Test-That '1.0.1 kurulumu (Başlat, masaüstü, başlangıç kaydı açık)' {
+                Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; Assert-Version '1.0.1'
                 foreach ($p in $startMenu, $desktopLink) { Assert (Test-Path $p) "Kısayol yok: $p" }
                 Assert (Test-RunEntry) 'Başlangıç kaydı yok'
             }
             New-UserData
             Remove-ItemProperty $runKey -Name Festivo   # kullanıcı kurulumdan sonra Festivo ayarından kapattı
-            $r = Invoke-Silent $setup101 'yukselt-1.0.1' -PreviousTasks
-            Test-That '1.0.1 yükseltmesi' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; Assert-Version '1.0.1' }
+            $r = Invoke-Silent $setupNew 'yukselt-1.1.0' -PreviousTasks
+            Test-That '1.1.0 yükseltmesi' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; Assert-Version '1.1.0' }
             Test-That 'Kurulumda açılıp sonra kapatılan başlangıç yükseltmede geri gelmedi' { Assert (-not (Test-RunEntry)) 'Kayıt geri geldi'; 'kayıt yok' }
             Set-RunHere; Set-Approved 2   # kaldırma ikisini de temizlemeli
             $before = Get-DataHashes
@@ -761,9 +818,9 @@ try {
             Test-That 'Kaldırma, iletide "Hayır" (veriyi koru)' { Invoke-Uninstall $false 'kaldir-koru'; 'tamamlandı' }
             Test-Removed 'Koruyarak kaldırınca program izi kalmadı'
             Test-DataBytes 'Koruyarak kaldırınca veriler birebir duruyor' $before
-            $r = Invoke-Silent $setup101 'yeniden-kur' $tasks
-            Test-That 'Yeniden kurulum' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; Assert-Version '1.0.1' }
-            Test-Opens '1.0.1' 'yeniden-kurulum'
+            $r = Invoke-Silent $setupNew 'yeniden-kur' $tasks
+            Test-That 'Yeniden kurulum' { Assert ($r.Code -eq 0) "Çıkış kodu $($r.Code)"; Assert-Version '1.1.0' }
+            Test-Opens '1.1.0' 'yeniden-kurulum'
 
             $before = Get-DataHashes
             Test-That 'Sessiz kaldırma' {
@@ -772,7 +829,7 @@ try {
             }
             Test-Removed 'Sessiz kaldırınca program izi kalmadı'
             Test-DataBytes 'Sessiz kaldırınca veriler birebir duruyor' $before
-            $r = Invoke-Silent $setup101 'son-kurulum' $tasks
+            $r = Invoke-Silent $setupNew 'son-kurulum' $tasks
 
             Test-That 'Kaldırma, iletide "Evet" (veriyi sil)' { Assert ($r.Code -eq 0) "Kurulum kodu $($r.Code)"; Invoke-Uninstall $true 'kaldir-sil'; 'tamamlandı' }
             Test-Removed 'Silerek kaldırınca program izi kalmadı'
