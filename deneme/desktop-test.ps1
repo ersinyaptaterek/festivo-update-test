@@ -7,7 +7,7 @@
   Ortak işlevler upgrade-test.ps1'den alınır (yalnız işlev tanımları; betiğin kendisi çalışmaz).
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('acilis', 'fare', 'kabuk', 'gece', 'panel', 'bos-tema', 'bos-kucult', 'bos-ikisi')][string]$Scenario, [Parameter(Mandatory)][string]$Setups, [Parameter(Mandatory)][string]$Seed, [Parameter(Mandatory)][string]$Out)
+param([Parameter(Mandatory)][ValidateSet('acilis', 'fare', 'kabuk', 'gece', 'panel', 'bos-tema', 'bos-kucult', 'bos-ikisi', 'ekranlar')][string]$Scenario, [Parameter(Mandatory)][string]$Setups, [Parameter(Mandatory)][string]$Seed, [Parameter(Mandatory)][string]$Out)
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { Write-Host 'DURDU: yalnız GitHub Actions makinesinde çalışır.'; exit 3 }
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -234,8 +234,12 @@ try {
                 Assert ($s.Count -ge 2) "Yüzey sayısı $($s.Count)"; "$($s.Count) yüzey; görüntüler gözle incelenir"
             }
             Test-That 'REQ-07-03 Görev çubuğu otomatik gizlenince süs yüzeyi onunla gidiyor' {
-                [Native2]::AutoHide($true); [Native2]::Move(400, 200); Start-Sleep 5; Save-Screen 'cubuk-gizli'; [Native2]::Move(500, $screen.Height - 1); Start-Sleep 3; Save-Screen 'cubuk-geldi'
-                [Native2]::AutoHide($false); Start-Sleep 2; 'görüntüler gözle incelenir'
+                [Native2]::AutoHide($true); [Native2]::Move(400, 200); Start-Sleep 5; Save-Screen 'cubuk-gizli'; 
+                # Fare alt kenara küçük adımlarla iner: tek sıçrama çubuğu her zaman açmıyor
+                $bar = ([Desktop]::TopLevel() | Where-Object Class -eq 'Shell_TrayWnd' | Select-Object -First 1).Handle; $top = { $r = [Desktop+Rect]::new(); [void][Desktop]::GetWindowRect($bar, [ref]$r); $r.Top }
+                $hidden = & $top; foreach ($y in 60, 30, 10, 4, 2, 1, 1, 1) { [Native2]::Move(500, $screen.Height - $y); Start-Sleep -Milliseconds 150 }
+                [void](Wait-Until { (& $top) -lt $screen.Height - 20 } 10 "Çubuk açılmadı: üst kenarı $(& $top)"); Start-Sleep 2; Save-Screen 'cubuk-geldi'; $shown = & $top
+                [Native2]::AutoHide($false); Start-Sleep 3; Save-Screen 'cubuk-sabit'; "çubuğun üst kenarı gizliyken $hidden, gelince $shown; görüntüler gözle incelenir"
             }
             Test-That 'Günlük temiz' { $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | '); 'hata yok' }
             Stop-Festivo $f
@@ -319,6 +323,125 @@ try {
                 }
                 Stop-Leftover
             }
+        }
+        'ekranlar' {
+            # İkinci ekran sanaldır (Virtual-Display-Driver); Windows ve Festivo için gerçek bir ekrandan farkı yoktur. Sürücüyü iş akışı indirir ve özetini doğrular.
+            Add-Type -Path (Join-Path $PSScriptRoot 'Screens.cs') -ReferencedAssemblies 'System.Runtime.InteropServices', 'System.Collections', 'Microsoft.Win32.Primitives', 'System.Text.Encoding.Extensions', 'System.Memory'
+            [Screens]::RealPixels()
+            $drv = (Resolve-Path 'surucu').Path
+            Test-That 'İkinci (sanal) ekran bağlandı' {
+                $cfg = 'C:\VirtualDisplayDriver'; New-Item -ItemType Directory -Force $cfg | Out-Null
+                $xml = [xml](Get-Content (Join-Path $drv 'vdd_settings.xml') -Raw); $list = $xml.vdd_settings.resolutions
+                foreach ($r in @(1024, 768), @(3440, 1440)) { $n = $list.resolution[0].CloneNode($true); $n.width = "$($r[0])"; $n.height = "$($r[1])"; [void]$list.AppendChild($n) }
+                $xml.Save("$cfg\vdd_settings.xml")
+                # Yayıncının sertifikası bu makinede güvenilir sayılır; yoksa Windows onay penceresi açıp bekler
+                $cert = (Get-AuthenticodeSignature (Join-Path $drv 'MttVDD.cat')).SignerCertificate
+                $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher', 'LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+                [Screens]::InstallRootDevice((Join-Path $drv 'MttVDD.inf'), 'Root\MttVDD')
+                Start-Sleep 5; if ([Screens]::All().Count -lt 2) { [void][Screens]::Extend() }
+                [void](Wait-Until { [Screens]::All().Count -eq 2 } 40 "Ekran sayısı $([Screens]::All().Count)"); [Screens]::All() -join ' | '
+            }
+            if ([Screens]::All().Count -ne 2) { Get-PnpDevice -Class Display, Monitor | Format-Table -AutoSize | Out-String | Write-Host; throw 'İkinci ekran yok' }
+            $second = { [Screens]::All() | Where-Object { -not $_.Primary } | Select-Object -First 1 }
+            $first = { [Screens]::All() | Where-Object Primary }
+            $device = (Get-PnpDevice -Class Display | Where-Object FriendlyName -match 'Virtual Display').InstanceId
+            $arrange = { param($a)
+                $d = (& $second).Device; $c = [Screens]::Place($d, $a.x, $a.y, $a.w, $a.h, $a.turn); Start-Sleep 2; $z = [Screens]::SetScale($d, $a.scale); Start-Sleep 3
+                $m = & $second; if ($m.W -ne $a.w -or $m.H -ne $a.h -or [Math]::Abs($m.Scale * 100 - $a.scale) -gt 1) { throw "Windows yerleşimi uygulamadı: kod $c, ölçek $z, sonuç $m" }
+            }
+            $box = { param($m) [Drawing.Rectangle]::new([int]($m.X + $m.W * 0.885 - 90 * $m.Scale), [int]($m.WorkBottom - 400 * $m.Scale), [int](180 * $m.Scale), [int](380 * $m.Scale)) }
+            $layers = { @([Desktop]::TopLevel() | Where-Object Class -eq 'FestivoOverlayWindow' | ForEach-Object { $r = [Desktop+Rect]::new(); [void][Desktop]::GetWindowRect($_.Handle, [ref]$r); "$($r.Right - $r.Left)x$($r.Bottom - $r.Top)@$($r.Left),$($r.Top)" } | Sort-Object) }
+            $want = { param($mons) @($mons | ForEach-Object { "$($_.W)x$($_.H)@$($_.X),$($_.Y)" } | Sort-Object) }
+            # Katmanlar tam bu ekranları kaplamalı
+            $cover = { param($mons, $sec) $w = (& $want $mons) -join ' '; [void](Wait-Until { ((& $layers) -join ' ') -eq $w } $sec "Katmanlar: $((& $layers) -join ' '), ekranlar: $w"); $w }
+            $right = @{ name = 'sagda'; x = 1024; y = 0; w = 1920; h = 1080; turn = 0; scale = 100 }
+            $places = $right,
+                @{ name = 'solda-negatif'; x = -1920; y = 0; w = 1920; h = 1080; turn = 0; scale = 100 },
+                @{ name = 'ustte-negatif'; x = 0; y = -1080; w = 1920; h = 1080; turn = 0; scale = 100 },
+                @{ name = 'dikey'; x = 1024; y = 0; w = 1080; h = 1920; turn = 1; scale = 100 },
+                @{ name = 'ultra-genis'; x = 1024; y = 0; w = 3440; h = 1440; turn = 0; scale = 100 },
+                @{ name = '1440p-yuzde125'; x = 1024; y = 0; w = 2560; h = 1440; turn = 0; scale = 125 },
+                @{ name = '4k-yuzde150'; x = 1024; y = 0; w = 3840; h = 2160; turn = 0; scale = 150 },
+                @{ name = '4k-yuzde200'; x = 1024; y = 0; w = 3840; h = 2160; turn = 0; scale = 200 }
+            # Süssüz görüntüler
+            $empty = @{}
+            foreach ($a in $places) { Test-That "Windows yerleşimi: $($a.name)" { & $arrange $a; Show-Desktop; $m = & $second; $empty[$a.name] = Get-Shot (& $box $m); "$m" } }
+            & $arrange $right; Show-Desktop; $bare1 = Get-Shot (& $box (& $first))
+
+            Set-Data { param($s) $s.monitorScope = 'primary'; $s.scene.snow.enabled = $false }
+            $f = Start-Festivo $vNew; Hide-Panel $f; Show-Desktop
+            Test-That 'REQ-03-17 "Yalnız ana ekran": süsler bir ekranda' {
+                $c = & $cover (& $first) 30; Start-Sleep 5; Save-Screen 'yalniz-ana'
+                Assert ((Get-Diff $empty.sagda (Get-Shot (& $box (& $second)))) -lt 0.02) 'İkinci ekranda süs var'; Assert ((Get-Diff $bare1 (Get-Shot (& $box (& $first)))) -gt 0.25) 'Ana ekranda ağaç yok'; $c
+            }
+            Stop-Festivo $f
+
+            Set-Data { param($s) $s.monitorScope = 'all'; $s.scene.snow.enabled = $false }
+            $f = Start-Festivo $vNew; Hide-Panel $f; Show-Desktop
+            foreach ($a in $places) {
+                Test-That "REQ-02-12, REQ-03-20 Festivo açıkken yerleşim değişti: $($a.name)" {
+                    & $arrange $a; $c = & $cover ([Screens]::All()) 30; Show-Desktop; Start-Sleep 6; Save-Screen "yerlesim-$($a.name)"
+                    $d1 = Get-Diff $bare1 (Get-Shot (& $box (& $first))); $d2 = Get-Diff $empty[$a.name] (Get-Shot (& $box (& $second)))
+                    Assert ($d1 -gt 0.25 -and $d2 -gt 0.25) "Ağaç eksik: ana %$([int]($d1 * 100)), ikinci %$([int]($d2 * 100))"; Assert (-not $f.Process.HasExited) 'Festivo kapandı'
+                    "$c; ağaç ana %$([int]($d1 * 100)), ikinci %$([int]($d2 * 100))"
+                }
+            }
+            Test-That 'REQ-03-19 Işıklar iki ekranda aynı anda yanıyor' {
+                & $arrange @{ x = 1024; y = 0; w = 1024; h = 768; turn = 0; scale = 100 }; [void](& $cover ([Screens]::All()) 30); Show-Desktop; Start-Sleep 6; Save-Screen 'senkron'
+                $between = @(); $over = @(); $last = $null
+                foreach ($i in 1..12) {
+                    $both = Get-Shot ([Drawing.Rectangle]::new(0, 0, 2048, 60)); $l = $both.Clone([Drawing.Rectangle]::new(200, 0, 800, 60), $both.PixelFormat); $r = $both.Clone([Drawing.Rectangle]::new(1224, 0, 800, 60), $both.PixelFormat)
+                    $between += Get-Diff $l $r; if ($last) { $over += Get-Diff $last $l }; $last = $l; Start-Sleep -Milliseconds 370
+                }
+                $b = ($between | Measure-Object -Average).Average; $o = ($over | Measure-Object -Average).Average
+                $t = "ekranlar arası fark %$(($b * 100).ToString('0.00')), aynı ekranda zamanla fark %$(($o * 100).ToString('0.00'))"; Assert ($o -gt 0.005 -and $b -lt $o / 3) $t; $t
+            }
+            Stop-Festivo $f; & $arrange $right
+
+            Set-Data { param($s) $s.monitorScope = 'span'; $s.scene.snow.enabled = $true }
+            $f = Start-Festivo $vNew; Hide-Panel $f; Show-Desktop
+            Test-That 'REQ-03-18 "Hepsine yayılan": tek sahne iki ekrana bölünüyor' {
+                $c = & $cover ([Screens]::All()) 30; Start-Sleep 8; Save-Screen 'yayilan'
+                Assert ((Get-Diff $bare1 (Get-Shot (& $box (& $first)))) -lt 0.2) 'Ağaç ana ekranda yinelendi'; "$c; görüntü gözle incelenir"
+            }
+            Stop-Festivo $f
+
+            Set-Data { param($s) $s.monitorScope = 'each'; $s.scene.snow.enabled = $false }
+            $f = Start-Festivo $vNew; Start-Sleep 3; Stop-Festivo $f
+            $ids = @()
+            Test-That 'REQ-03-18 "Her ekrana özel": her ekrana kendi kaydı açıldı' { $script:ids = @((Read-Settings).monitorProfiles.id); Assert ($ids.Count -eq 2) "Kayıtlar: $ids"; $ids -join ' | ' }
+            $s = Get-Content $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json -Depth 60 -AsHashtable
+            $s2 = $s.monitorProfiles | Where-Object { $_.id -match '^MTT|VDD' } | Select-Object -First 1; if (-not $s2) { $s2 = $s.monitorProfiles[1] }
+            $fire = New-Decor 'fireplace' 0.5 0.985 300; $fire.monitorId = 'all'; $s2.scene.objects = @($fire); $s2.scene.snow.enabled = $true; $s2.scene.snow.density = 250
+            [IO.File]::WriteAllText($settingsFile, ($s | ConvertTo-Json -Depth 60)); $id2 = $s2.id
+            $f = Start-Festivo $vNew; Hide-Panel $f; Show-Desktop
+            $own = {
+                $m2 = & $second; $a1 = [Drawing.Rectangle]::new(300, 100, 600, 200); $a2 = [Drawing.Rectangle]::new($m2.X + 300, $m2.Y + 100, 600, 200)
+                $p1 = Get-Shot $a1; $p2 = Get-Shot $a2; Start-Sleep 1; $snow1 = Get-Diff $p1 (Get-Shot $a1); $snow2 = Get-Diff $p2 (Get-Shot $a2)
+                $t1 = Get-Diff $bare1 (Get-Shot (& $box (& $first))); $t2 = Get-Diff $empty.sagda (Get-Shot (& $box $m2)); $w = [Native2]::Warmth((Get-Shot ([Drawing.Rectangle]::new($m2.X + 960 - 150, $m2.WorkBottom - 300, 300, 300))))
+                $t = "ağaç ana %$([int]($t1 * 100)) ikinci %$([int]($t2 * 100)); kar ana %$(($snow1 * 100).ToString('0.0')) ikinci %$(($snow2 * 100).ToString('0.0')); ikincide şömine sıcaklığı %$(($w * 100).ToString('0.0'))"
+                Assert ($t1 -gt 0.25 -and $t2 -lt 0.15 -and $snow1 -lt 0.001 -and $snow2 -gt 0.001 -and $w -gt 0.005) $t; $t
+            }
+            Test-That 'REQ-03-18, REQ-03-19 Ana ekranda ağaç, ikincide şömine ve kar' { [void](& $cover ([Screens]::All()) 30); Start-Sleep 6; Save-Screen 'her-ekrana-ozel'; & $own }
+            $scene2 = { ConvertTo-Json ((Read-Settings).monitorProfiles | Where-Object id -eq $id2).scene -Depth 60 -Compress }; $before = & $scene2
+            Test-That 'REQ-03-20 İkinci ekran çıkarıldı: ana ekran sürüyor, kayıt duruyor' {
+                pnputil /disable-device "$device" | Out-Null; [void](Wait-Until { [Screens]::All().Count -eq 1 } 30 'Ekran ayrılmadı'); $c = & $cover (& $first) 30; Start-Sleep 4; Save-Screen 'ekran-cikti'
+                Assert (-not $f.Process.HasExited) 'Festivo kapandı'; Assert ((& $scene2) -eq $before) 'İkinci ekranın sahnesi değişti'; $c
+            }
+            Test-That 'REQ-03-30 Tek ekranda düzen "Yalnız ana ekran" yapıldı' {
+                $again = Start-Process $exe -PassThru; Start-Sleep 4; Open-Page $f.Window 'Monitörler'
+                $e = Wait-Element $f.Window '^Yalnız ana ekran$' ''; $p = $null
+                if ($e.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p)) { $p.Select() } else { $r = $e.Current.BoundingRectangle; [Native2]::Move([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [Native2]::Button($false) }
+                [void](Wait-Until { (Read-Settings).monitorScope -eq 'primary' } 15 "Düzen değişmedi: $((Read-Settings).monitorScope)"); Hide-Panel $f; 'primary'
+            }
+            Test-That 'REQ-03-30, REQ-03-20 Ekran geri takılınca eski düzen ve kendi sahnesi döndü' {
+                pnputil /enable-device "$device" | Out-Null; Start-Sleep 5; $how = 'Windows kendisi genişletti'; if ([Screens]::All().Count -lt 2) { [void][Screens]::Extend(); $how = 'Genişlet denemede seçildi' }
+                [void](Wait-Until { [Screens]::All().Count -eq 2 } 40 'Ekran dönmedi'); & $arrange $right; $c = & $cover ([Screens]::All()) 30
+                [void](Wait-Until { (Read-Settings).monitorScope -eq 'each' } 15 "Düzen dönmedi: $((Read-Settings).monitorScope)"); Assert ((& $scene2) -eq $before) 'İkinci ekranın sahnesi değişti'
+                Show-Desktop; Start-Sleep 6; Save-Screen 'ekran-dondu'; "$how; $c; $(& $own)"
+            }
+            Test-That 'Günlük temiz' { $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | '); 'hata yok' }
+            Stop-Festivo $f
         }
         'gece' {
             Set-Data { param($s) }

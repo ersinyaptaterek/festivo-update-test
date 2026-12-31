@@ -15,22 +15,26 @@ concurrency:
 
 jobs:
   scenario:
-    name: Masaüstü (${{ matrix.scenario }} ${{ matrix.kopya }})
+    name: Masaüstü (${{ matrix.scenario }})
     runs-on: windows-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        scenario: [acilis, fare, kabuk, gece, panel, bos-ikisi]
-        kopya: [1]
-        include:
-          - { scenario: bos-ikisi, kopya: 2 }
-          - { scenario: bos-ikisi, kopya: 3 }
+        scenario: [ekranlar, kabuk]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Kurulum dosyasını birleştir ve özetini doğrula
         shell: pwsh
         run: ./deneme/birlestir.ps1 -Out kurulum
+      # Sanal ikinci ekran (MIT lisanslı, imzalı sürücü); sürüm ve özet sabittir, yalnız bu silinen makineye kurulur
+      - name: Sanal ekran sürücüsünü indir ve özetini doğrula
+        if: matrix.scenario == 'ekranlar'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip -OutFile surucu.zip
+          if ((Get-FileHash surucu.zip).Hash -ne '9238068C6288E05445381E7BFB111D71E1A554D44F5F9293D5156D181C83C066') { throw 'Sürücünün özeti beklenen değil.' }
+          Expand-Archive surucu.zip surucu
       - name: Denemeyi çalıştır
         timeout-minutes: 15
         shell: pwsh
@@ -41,6 +45,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: masaustu-sonuc-${{ matrix.scenario }}-${{ matrix.kopya }}
+          name: masaustu-sonuc-${{ matrix.scenario }}
           path: sonuc/
           retention-days: 30
