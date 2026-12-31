@@ -1,5 +1,5 @@
 {
-  "1.2.0": [
+  "1.3.0": [
     {
       "grup": "üçüncü taraf lisansları",
       "yol": "THIRD-PARTY-NOTICES.md",
@@ -151,11 +151,11 @@
       "sha256": "7C159A4FF8F7CF96A06233A191D715B3D799CA25705C25362727061FD51994B3"
     }
   ],
-  "1.3.0": [
+  "1.4.0": [
     {
       "grup": "üçüncü taraf lisansları",
       "yol": "THIRD-PARTY-NOTICES.md",
-      "sha256": "852F275809EB473E1F53CB4E264230C06AAE5D81E53A6C86F939D63EEE869425"
+      "sha256": "77986BC3EDC5709ED74386762491DB21905DCACF0AF8D4D13F6C4EEF797B0FAE"
     },
     {
       "grup": "üçüncü taraf lisansları",
@@ -199,6 +199,21 @@
     },
     {
       "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/NAudio/LICENSE",
+      "sha256": "E518E168AF44D37DA3DE236E719C986169E47B46B90E37C1355056175744E037"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/System.Numerics.Tensors/LICENSE.TXT",
+      "sha256": "D7A68596AB69B06F51CA278A6545148E4269A9381C26D597C13DF5D88E08CF5B"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/System.Numerics.Tensors/THIRD-PARTY-NOTICES.TXT",
+      "sha256": "40686C6447A7D5B5D3693068E4571B5F483D7ED335AEEE773EF662440DE4C5D5"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
       "yol": "licenses/third-party/dotnet-runtime/LICENSE.TXT",
       "sha256": "D7A68596AB69B06F51CA278A6545148E4269A9381C26D597C13DF5D88E08CF5B"
     },
@@ -230,7 +245,7 @@
     {
       "grup": "üçüncü taraf lisansları",
       "yol": "licenses/third-party/manifest.json",
-      "sha256": "CC0438C8F17B0EA02319CAA98587BFF98A4469035A8E980DF7ED3250558DAE2E"
+      "sha256": "688A4F6CFFEA9486F65DA6FDBC40A56DCC618CBE4F557BF8E1F92F21E1525979"
     },
     {
       "grup": "üçüncü taraf lisansları",
@@ -295,12 +310,12 @@
     {
       "grup": "gizlilik politikası (tr, en)",
       "yol": "GIZLILIK.md",
-      "sha256": "D6B8ED34D43D40EA53058FB553C4BA58327D98A12306AA19196EE71A0A22E76A"
+      "sha256": "9E877456853B91A574B874B0D471B94FAAA81E8F12A2F060BD56AA3689B9DC32"
     },
     {
       "grup": "gizlilik politikası (tr, en)",
       "yol": "PRIVACY.md",
-      "sha256": "7C159A4FF8F7CF96A06233A191D715B3D799CA25705C25362727061FD51994B3"
+      "sha256": "E837FAD628377302B8E526154BCD03F4A03579BA3E44BC05B59D4C6F31308EE1"
     }
   ]
 }

@@ -4,6 +4,7 @@
     "/hotkeys[7]": {"action": "keepsake", "ctrl": true, "alt": true, "shift": false, "win": false, "key": "N", "enabled": true, "display": "Ctrl+Alt+N"},
     "/scene/countdown": {"showSeconds": true, "showDate": true, "showYear": true, "message": "", "celebrate": true, "hourScene": true, "tenMinuteLights": true, "lastMinute": true, "fireworksSeconds": 60, "sleigh": true, "confetti": true, "returnMinutes": 5, "midnightMessage": ""},
     "/automation": {"apps": [], "hideInPresentation": false, "pauseWhenLocked": true, "idle": "None", "idleMinutes": 10, "season": false, "seasonFromMonth": 12, "seasonFromDay": 1, "seasonToMonth": 1, "seasonToDay": 10, "hours": false, "hoursFrom": 540, "hoursTo": 1380, "onDays": false, "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "night": false, "nightFrom": 1260, "nightTo": 420, "nightBrightness": 0.45},
+    "/audio": {"volume": 0.6, "channels": {}, "shuffle": true, "musicOff": [], "myMusic": [], "react": false, "reactAll": true, "sensitivity": 1, "bass": 1, "mid": 1, "treble": 1},
     "/gpu": "Auto",
     "/dynamicFps": true,
     "/textScale": 1,
