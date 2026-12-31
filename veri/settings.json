@@ -20,7 +20,7 @@
   "brightnessLimit": 0.7,
   "monitorScope": "primary",
   "monitorUpgradePending": false,
-  "activeProfileId": "0adb9f33-8545-4e6d-b6a7-2c80c94d5a15",
+  "activeProfileId": "f0fdb62d-3d08-497d-a46f-200df02638f1",
   "schedules": [],
   "activeScheduleRun": null,
   "updates": {
@@ -34,14 +34,14 @@
   "soundEnabled": false,
   "savedMessages": [
     {
-      "id": "7122a116-ef96-4f50-a217-628d6f0b1dba",
+      "id": "bdaa0178-4712-4cdc-a981-1a5b5c14b979",
       "text": "Mutlu y\u0131llar, \u0130\u011Fdeli \u00C7\u0131nar!",
       "fontFamily": "Finlandica Headline",
       "style": "Gold",
       "placement": "BelowTree",
       "sizeDip": 30,
       "glow": true,
-      "savedUtc": "2026-12-31T11:30:08.1531502+00:00"
+      "savedUtc": "2026-12-31T11:46:16.5544473+00:00"
     }
   ],
   "recentColors": [],
@@ -121,7 +121,7 @@
   ],
   "scene": {
     "schemaVersion": 1,
-    "id": "6bdfc805-9e1d-48e9-9b8f-c78fae588019",
+    "id": "6394d9cc-4d55-4adc-b3e8-c4c88e663d54",
     "name": "Classic Christmas",
     "objects": [
       {
@@ -176,7 +176,7 @@
           ]
         },
         "needleTint": null,
-        "id": "329b9ba0-3a9f-44e4-bfb0-936af6cc8915",
+        "id": "4d5ab5a0-adfc-44f3-abff-ea7b81f3dfe6",
         "monitorId": "primary",
         "x": 0.885,
         "y": 0.985,
@@ -219,7 +219,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "4e8145cd-7fbe-4f19-af67-1f23b3fc3792",
+        "id": "807c20ef-90ba-4ac9-8805-f42e2a017c7a",
         "monitorId": "primary",
         "x": 0.5,
         "y": 0.5,
@@ -229,7 +229,7 @@
         "visible": true,
         "locked": false,
         "opacity": 1,
-        "parentId": "329b9ba0-3a9f-44e4-bfb0-936af6cc8915",
+        "parentId": "4d5ab5a0-adfc-44f3-abff-ea7b81f3dfe6",
         "assetRef": null,
         "animation": {
           "speed": 1,
@@ -262,7 +262,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "fa70c021-9ba7-4039-ab3e-47a0be1da152",
+        "id": "ae2fe54f-7c86-4e7e-bc8b-0f2377ecc72a",
         "monitorId": "primary",
         "x": 0,
         "y": 0,
@@ -315,7 +315,7 @@
     "treesEnabled": true,
     "decorsEnabled": true,
     "textEnabled": true,
-    "modifiedUtc": "2026-12-31T11:30:08.1519173+00:00"
+    "modifiedUtc": "2026-12-31T11:46:16.5533636+00:00"
   },
   "imagesToClean": [],
   "lastCelebratedYear": 0,
