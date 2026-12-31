@@ -31,6 +31,8 @@ public static class Native2
 
     /// <summary>İmleci taşır; ardından gerçek bir hareket olayı da gönderilir.</summary>
     public static void Move(int x, int y) { SetCursorPos(x, y); Send(Mouse(1)); }
+    /// <summary>Gerçek fare gibi göreli hareket: SetCursorPos ekran kenarına dayanmayı her zaman bildirmez.</summary>
+    public static void Nudge(int dx, int dy) => Send(new Input { Type = 0, U = new() { Mouse = new() { X = dx, Y = dy, Flags = 1 } } });
     public static void Button(bool right) { Send(Mouse(right ? 0x8u : 0x2u)); Thread.Sleep(80); Send(Mouse(right ? 0x10u : 0x4u)); }
 
     public static void Drag(int x0, int y0, int x1, int y1)
