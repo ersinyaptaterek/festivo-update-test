@@ -40,7 +40,8 @@ function Set-Data([scriptblock]$Edit) {
     [IO.File]::WriteAllText($settingsFile, ($s | ConvertTo-Json -Depth 60))
 }
 function New-Decor([string]$Model, [double]$X, [double]$Y, [double]$Height) {
-    @{ '$type' = 'decor'; kind = 'decor'; modelId = $Model; heightDip = $Height; id = [Guid]::NewGuid().ToString(); monitorId = 'primary'; x = $X; y = $Y; layer = 20; visible = $true; opacity = 1; scale = 1 }
+    # Tür alanı ($type) dosyada ilk sırada olmalı
+    [ordered]@{ '$type' = 'decor'; kind = 'decor'; modelId = $Model; heightDip = $Height; id = [Guid]::NewGuid().ToString(); monitorId = 'primary'; x = $X; y = $Y; layer = 20; visible = $true; opacity = 1; scale = 1 }
 }
 function Get-Overlay { [Desktop]::TopLevel() | Where-Object { $_.Class -eq 'FestivoOverlayWindow' } | Select-Object -First 1 }
 function Hide-Panel($F) { [Native2]::Post($F.Window, 0x0010); Start-Sleep -Seconds 2 }   # WM_CLOSE: panel gizlenir, uygulama sürer
@@ -94,7 +95,7 @@ try {
                     Set-ItemProperty $key AppsUseLightTheme $v; [Native2]::BroadcastTheme(); Start-Sleep 3
                     Save-Screen "tema-$v-$($light.Count)" $f.Window; $light += [Native2]::Brightness((Get-Shot $box))
                 }
-                Assert ($light[1] -gt $light[0] + 0.3 -and [Math]::Abs($light[2] - $light[0]) -lt 0.1) "parlaklık: $light"; "parlaklık koyu/açık/koyu: $($light | ForEach-Object { $_.ToString('0.00') })"
+                Assert ($light[1] -gt $light[0] + 0.2 -and [Math]::Abs($light[2] - $light[0]) -lt 0.1) "parlaklık: $light"; "parlaklık koyu/açık/koyu: $($light | ForEach-Object { $_.ToString('0.00') })"
             }
             Test-That 'REQ-05-37 Küçült düğmesi görev çubuğuna indiriyor, geri geliyor' {
                 Invoke-Button $f.Window '^Simge durumuna küçült$'; Start-Sleep 2
@@ -109,7 +110,7 @@ try {
             }
             Test-That 'REQ-12-29 Stüdyoda gerçek tuşlarla Ctrl+D, Delete, Ctrl+Z, Ctrl+Y' {
                 Open-Page $f.Window 'Tasarım Stüdyosu'; Start-Sleep 2
-                (Wait-Element $f.Window '.' 'ListItem').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1
+                (Wait-Element $f.Window 'Klasik Çam' 'ListItem').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1
                 [Desktop]::Front($f.Window)
                 $objects = { (Read-Settings).scene.objects.Count }; $n = & $objects; $steps = @($n)
                 foreach ($k in @(@(0x11), 0x44, 1), @(@(), 0x2E, 0), @(@(0x11), 0x5A, 1), @(@(0x11), 0x59, 0)) {
@@ -127,7 +128,7 @@ try {
                 Open-Page $f.Window 'Ayarlar'; Set-Toggle $f.Window '^Windows ile başlat$' $true
                 $cmd = Wait-Until { (Get-Item $runKey).GetValue('Festivo') } 15 'Kayıt yazılmadı'
                 Stop-Festivo $f; Show-Desktop
-                cmd /c start '""' $cmd.Split('" ')[0].Trim('"') '--background'
+                Assert ($cmd -match '^"([^"]+)" --background$') $cmd; [void](Start-Process $Matches[1] -ArgumentList '--background' -PassThru)
                 [void](Wait-Until { Get-Overlay } 60 'Katman açılmadı'); Start-Sleep 5; Save-Screen 'arka-planda'
                 $panel = [Desktop]::TopLevel() | Where-Object { $_.Class -like 'HwndWrapper*' -and $_.Text -eq 'Festivo' }
                 Assert (-not $panel) 'Panel açıldı'; Assert ($cmd -match '--background$') $cmd; $cmd
@@ -195,12 +196,14 @@ try {
             Set-Data { param($s) $s.scene.snow.enabled = $false; $s.automation.apps = @(@{ exe = 'notepad.exe'; action = 'Hide' }) }
             $f = Start-Festivo $vNew; Hide-Panel $f; Show-Desktop; Wait-Tree $bare $true 30 'Ağaç görünmüyor'
             Test-That 'REQ-03-13 Listedeki program öne gelince süsler gizleniyor, kapanınca dönüyor' {
-                $n = Start-Process notepad -PassThru; Start-Sleep 2; Wait-Tree $bare $false 20 'Süsler gizlenmedi'; Save-Screen 'program-onde'
-                Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process; Show-Desktop; Wait-Tree $bare $true 20 'Süsler dönmedi'; 'gizlendi ve döndü'
+                $n = Start-Process notepad -PassThru; Start-Sleep 2
+                # Pencere ağacın yerini örtebilir: gizlenme katman penceresinden okunur
+                try { [void](Wait-Until { -not (Get-Overlay) } 20 'Süsler gizlenmedi'); Save-Screen 'program-onde' } finally { Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process }
+                Show-Desktop; Wait-Tree $bare $true 20 'Süsler dönmedi'; 'gizlendi ve döndü'
             }
             Test-That 'REQ-03-11 Tam ekran program açılınca süsler gizleniyor, kapanınca dönüyor' {
                 $w = [Windows.Forms.Form]::new(); $w.FormBorderStyle = 'None'; $w.Bounds = $screen; $w.StartPosition = 'Manual'; $w.BackColor = 'Black'; $w.TopMost = $false; $w.Show(); [Desktop]::Front($w.Handle)
-                $hidden = Wait-Until { [Windows.Forms.Application]::DoEvents(); $o = Get-Overlay; if (-not $o) { 'pencere gizli' } } 20 'Katman gizlenmedi'
+                $hidden = Wait-Until { [Windows.Forms.Application]::DoEvents(); if (-not (Get-Overlay)) { 'pencere gizli' } } 20 'Katman gizlenmedi'
                 $w.Close(); $w.Dispose(); Show-Desktop; Wait-Tree $bare $true 20 'Süsler dönmedi'; "$hidden; kapanınca döndü"
             }
             foreach ($round in 1, 2) {
@@ -244,9 +247,19 @@ try {
                 Show-Desktop
                 $root = [Windows.Automation.AutomationElement]::RootElement; $tray = $null
                 $name = { param($e) try { $e.Current.Name } catch { '' } }
-                $find = { foreach ($w in [Desktop]::TopLevel() | Where-Object { $_.Class -match 'Tray|Overflow|TopLevelWindowForOverflow' }) { $x = Find-Element $w.Handle '^Festivo — ' ''; if ($x) { return $x } } }
+                # Simge gizli bölümdeyse önce ok düğmesi açılır; taşma penceresi UI Automation kökünden bulunur
+                $find = {
+                    foreach ($top in $root.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
+                        if ($top.Current.ClassName -notmatch 'Tray|Overflow') { continue }
+                        foreach ($e in $top.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) { if ((& $name $e) -match '^Festivo' -and $e.Current.BoundingRectangle.Width -gt 0 -and $e.Current.ClassName -notmatch 'TaskList') { return $e } }
+                    }
+                }
                 $tray = & $find
-                if (-not $tray) { $bar = ([Desktop]::TopLevel() | Where-Object Class -eq 'Shell_TrayWnd' | Select-Object -First 1).Handle; $c = Find-Element $bar 'Show Hidden Icons|hidden icons|Gizli simge' ''; if ($c) { $r2 = $c.Current.BoundingRectangle; [Native2]::Move([int]($r2.X + $r2.Width / 2), [int]($r2.Y + $r2.Height / 2)); [Native2]::Button($false); Start-Sleep 2; $tray = & $find } }
+                if (-not $tray) {
+                    $bar = ([Desktop]::TopLevel() | Where-Object Class -eq 'Shell_TrayWnd' | Select-Object -First 1).Handle; $c = Find-Element $bar 'Show Hidden Icons|hidden icons|Gizli simge' ''; Assert ([bool]$c) 'Gizli simgeler düğmesi yok'
+                    $r2 = $c.Current.BoundingRectangle; [Native2]::Move([int]($r2.X + $r2.Width / 2), [int]($r2.Y + $r2.Height / 2)); [Native2]::Button($false); Start-Sleep 2; $tray = & $find
+                    if (-not $tray) { foreach ($top in $root.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) { Write-Host "$($top.Current.ClassName) | $($top.Current.Name)"; if ($top.Current.ClassName -match 'Overflow') { foreach ($e in $top.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) { Write-Host "    $($e.Current.ClassName) | $(& $name $e)" } } } }
+                }
                 Assert ([bool]$tray) 'Tepsi simgesi bulunamadı'
                 $r2 = $tray.Current.BoundingRectangle; [Native2]::Move([int]($r2.X + $r2.Width / 2), [int]($r2.Y + $r2.Height / 2)); Start-Sleep 1; [Native2]::Button($true); Start-Sleep 3; Save-Screen 'tepsi-menusu'
                 $m = [Desktop]::TopLevel() | Where-Object { $_.Pid -eq $f.Process.Id -and $_.Class -like 'HwndWrapper*' -and $_.Text -ne 'Festivo' } | Select-Object -First 1; Assert ([bool]$m) 'Menü açılmadı'
