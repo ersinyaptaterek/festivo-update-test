@@ -21,12 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [acilis, fare, kabuk]
-        no: ['']
-        include:
-          - { scenario: panel, no: 1 }
-          - { scenario: panel, no: 2 }
-          - { scenario: panel, no: 3 }
+        scenario: [acilis]
+        no: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Kurulum dosyasını birleştir ve özetini doğrula

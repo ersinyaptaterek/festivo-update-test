@@ -113,7 +113,8 @@ try {
                 (Wait-Until { $l = @([Windows.Automation.AutomationElement]::FromHandle($f.Window).FindAll('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem))); if ($l.Count -ge 5) { $l[4] } } 20 'Katman listesi gelmedi').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1
                 [Desktop]::Front($f.Window)
                 $objects = { (Read-Settings).scene.objects.Count }; $n = & $objects; $steps = @($n)
-                foreach ($k in @(@(0x11), 0x44, 1), @(@(), 0x2E, 0), @(@(0x11), 0x5A, 1), @(@(0x11), 0x59, 0)) {
+                # Ağaç kendi ışık zinciriyle birlikte kopyalanır: iki nesne
+                foreach ($k in @(@(0x11), 0x44, 2), @(@(), 0x2E, 0), @(@(0x11), 0x5A, 2), @(@(0x11), 0x59, 0)) {
                     $want = $n + $k[2]; [Native2]::Chord($k[0], $k[1]); [void](Wait-Until { (& $objects) -eq $want } 15 "Tuş $($k[1].ToString('X')): beklenen $want nesne, bulunan $(& $objects)"); $steps += (& $objects)
                 }
                 Save-Screen 'studyo-tuslar' $f.Window; $steps -join ' → '
