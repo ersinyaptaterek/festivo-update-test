@@ -1,0 +1,42 @@
+# Kurulu Festivo'nun masaüstü denemesi: gerçek fare, klavye ve Explorer; her senaryo temiz bir makinede.
+# Sır kullanmaz, hiçbir şey yayımlamaz.
+name: Masaüstü denemesi
+
+on:
+  push:
+    branches: [masaustu]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: masaustu
+  cancel-in-progress: true
+
+jobs:
+  scenario:
+    name: Masaüstü (${{ matrix.scenario }})
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [acilis, fare, kabuk, gece]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Kurulum dosyasını birleştir ve özetini doğrula
+        shell: pwsh
+        run: ./deneme/birlestir.ps1 -Out kurulum
+      - name: Denemeyi çalıştır
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          ./deneme/desktop-test.ps1 -Scenario ${{ matrix.scenario }} -Setups kurulum -Seed veri -Out sonuc
+          exit $LASTEXITCODE
+      - name: Görüntü, günlük ve sonuçları sakla
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: masaustu-sonuc-${{ matrix.scenario }}
+          path: sonuc/
+          retention-days: 30
