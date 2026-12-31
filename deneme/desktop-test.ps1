@@ -268,18 +268,29 @@ try {
             Stop-Festivo $f
         }
         { $_ -like 'bos-*' } {
-            # Boş kalan paneli yakalar: hangi adım tetikliyor, o anda arayüz iş parçacığı ne yapıyor (dotnet-stack)
-            dotnet tool install --global dotnet-stack 2>&1 | Out-Host; $tool = Join-Path $env:USERPROFILE '.dotnet\tools\dotnet-stack.exe'
+            # Boş kalan paneli yakalar: hangi adım tetikliyor, o anda arayüz iş parçacığı ne yapıyor (dotnet-dump; döküm makinede kalır, yalnız metin raporu saklanır)
+            dotnet tool install --global dotnet-dump 2>&1 | Out-Host; $tool = Join-Path $env:USERPROFILE '.dotnet\tools\dotnet-dump.exe'
+            $report = { param($name)
+                $dmp = Join-Path $env:TEMP "$name.dmp"; & $tool collect -p $f.Process.Id --type Full -o $dmp 2>&1 | Out-Null
+                $lines = @(foreach ($type in 'System.Windows.ContextLayoutManager', 'System.Windows.Media.MediaContext', 'Festivo.App.Views.MainWindow') {
+                    $found = & $tool analyze $dmp -c "dumpheap -type $type -short" -c 'exit' 2>&1 | Where-Object { $_ -match '^\s*([0-9a-f]{8,16})\s*$' } | ForEach-Object { $_.Trim() }
+                    foreach ($a in @($found) | Select-Object -First 6) { "#### $type $a"; & $tool analyze $dmp -c "dumpobj $a" -c 'exit' 2>&1 }
+                })
+                $lines += & $tool analyze $dmp -c 'dumpheap -type Exception -stat' -c 'clrstack -all' -c 'exit' 2>&1
+                $lines | Set-Content (Join-Path $logs "$name.txt"); Remove-Item $dmp -Force
+            }
             $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
             Set-ItemProperty $key AppsUseLightTheme 0
-            foreach ($i in 1..7) {
+            $script:caught = $false
+            foreach ($i in 1..9) {
+                if ($script:caught) { break }
                 Set-Data { param($s) $s.theme = 'system' }; $f = Start-Festivo $vNew; [Desktop]::Front($f.Window)
                 Test-That "Tur $i ($Scenario)" {
                     $look = { param($n) $r1 = [Desktop+Rect]::new(); [void][Desktop]::GetWindowRect($f.Window, [ref]$r1); $d = [Native2]::Detail((Get-Shot ([Drawing.Rectangle]::new([Math]::Max(0, $r1.Left) + 260, 60, 460, 560)))); if ($d -lt 0.01) { Save-Screen "tur$i-$n" }; $d }
                     if ($Scenario -ne 'bos-kucult') { foreach ($v in 0, 1, 0) { Set-ItemProperty $key AppsUseLightTheme $v; [Native2]::BroadcastTheme(); Start-Sleep 2 } }
                     if ($Scenario -ne 'bos-tema') { Invoke-Button $f.Window '^Simge durumuna küçült$'; Start-Sleep 2; [Native2]::Restore($f.Window); Start-Sleep 2 }
                     $d0 = & $look 'once'; Open-Page $f.Window 'Tasarım Stüdyosu'; Start-Sleep 2; $d1 = & $look 'sonra'
-                    if ($d1 -lt 0.01) { foreach ($k in 1..6) { & $tool report -p $f.Process.Id | Set-Content (Join-Path $logs "yigin-tur$i-$k.txt") } }
+                    if ($d1 -lt 0.01) { & $report "dokum-bos-$i"; $script:caught = $true } elseif ($i -eq 1) { & $report 'dokum-saglam' }
                     Assert ($d0 -ge 0.01 -and $d1 -ge 0.01) "doluluk önce $($d0.ToString('0.000')), sonra $($d1.ToString('0.000'))"; "önce $($d0.ToString('0.000')), sonra $($d1.ToString('0.000'))"
                 }
                 Stop-Leftover
