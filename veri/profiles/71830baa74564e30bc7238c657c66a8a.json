@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
-  "id": "5e28c59d-2c62-4c0e-aed4-e093b48c9adc",
+  "id": "71830baa-7456-4e30-bc72-38c657c66a8a",
   "name": "Y\u00FCkseltme profili A\u011Fa\u00E7",
   "favorite": true,
-  "createdUtc": "2026-12-31T19:06:08.5478358+00:00",
-  "modifiedUtc": "2026-12-31T19:06:08.5478359+00:00",
+  "createdUtc": "2026-12-31T21:24:06.7187802+00:00",
+  "modifiedUtc": "2026-12-31T21:24:06.7187805+00:00",
   "scene": {
     "schemaVersion": 1,
-    "id": "6df5ebc4-1923-4b10-aa71-fc12494bff16",
+    "id": "2995e525-edc4-482c-b4df-1fbe233bc512",
     "name": "Classic Christmas",
     "objects": [
       {
@@ -62,7 +62,7 @@
           ]
         },
         "needleTint": null,
-        "id": "db8f6eba-2522-4f4e-9546-8ce2371f0532",
+        "id": "6fd5fa01-15db-4e7e-ab82-774b87836d31",
         "monitorId": "primary",
         "x": 0.885,
         "y": 0.985,
@@ -105,7 +105,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "e32b946d-2258-498e-b241-70268e21cfc2",
+        "id": "26561689-1d13-4a17-b58a-4188728982c5",
         "monitorId": "primary",
         "x": 0.5,
         "y": 0.5,
@@ -115,7 +115,7 @@
         "visible": true,
         "locked": false,
         "opacity": 1,
-        "parentId": "db8f6eba-2522-4f4e-9546-8ce2371f0532",
+        "parentId": "6fd5fa01-15db-4e7e-ab82-774b87836d31",
         "assetRef": null,
         "animation": {
           "speed": 1,
@@ -148,7 +148,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "c02deecc-4953-4143-be74-bfe9ced5e339",
+        "id": "5140f711-33b3-4dda-abed-627bb7c83d5a",
         "monitorId": "primary",
         "x": 0,
         "y": 0,
@@ -216,7 +216,7 @@
     "treesEnabled": true,
     "decorsEnabled": true,
     "textEnabled": true,
-    "modifiedUtc": "2026-12-31T19:06:08.5251481+00:00"
+    "modifiedUtc": "2026-12-31T21:24:06.695701+00:00"
   },
   "monitors": [],
   "monitorScope": "primary",
