@@ -1,0 +1,57 @@
+# Kaldırma senaryosunun üç ayrı makinede tekrarı. Sistem taraması ayrı adımdadır: takılma Festivo kurulmadan önce mi sonra mı, adım durumundan görülür.
+# Sır kullanmaz, hiçbir şey yayımlamaz. Denemenin kendisi (deneme/upgrade-test.ps1) değişmemiştir.
+name: Kaldırma tekrarı
+
+on:
+  push:
+    branches: [kaldirma]
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    name: Kaldırma ${{ matrix.no }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        no: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Kurulum dosyalarını birleştir ve özetlerini doğrula
+        shell: pwsh
+        run: ./deneme/birlestir.ps1 -Out kurulum
+      - name: Festivo kurulmadan önce sistem taraması (dosyalar)
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          $deep = [IO.EnumerationOptions]@{ RecurseSubdirectories = $true; IgnoreInaccessible = $true; AttributesToSkip = [IO.FileAttributes]::ReparsePoint; MatchCasing = 'CaseInsensitive' }
+          foreach ($d in $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, $env:PUBLIC, 'C:\Users\Default') {
+            $sw = [Diagnostics.Stopwatch]::StartNew(); $n = @([IO.Directory]::EnumerateFileSystemEntries($d, '*Festivo*', $deep)).Count
+            Write-Host ('{0,7:0.0} sn  {1} iz  {2}' -f $sw.Elapsed.TotalSeconds, $n, $d)
+          }
+      - name: Festivo kurulmadan önce sistem taraması (kayıt defteri)
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          Add-Type -Path ./deneme/Desktop.cs
+          foreach ($h in 'SOFTWARE', 'SYSTEM\CurrentControlSet') {
+            $sw = [Diagnostics.Stopwatch]::StartNew(); $n = [RegistryScan]::Find($h, 'Festivo').Count
+            Write-Host ('{0,7:0.0} sn  {1} iz  HKLM\{2}' -f $sw.Elapsed.TotalSeconds, $n, $h)
+          }
+      - name: Denemeyi çalıştır
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          ./deneme/upgrade-test.ps1 -Scenario kaldirma -Setups kurulum -Seed veri -Expected deneme/beklenen.json -Out sonuc
+          exit $LASTEXITCODE
+      - name: Görüntü, günlük ve sonuçları sakla
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kaldirma-sonuc-${{ matrix.no }}
+          path: sonuc/
+          if-no-files-found: warn
+          retention-days: 30
