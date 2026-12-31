@@ -272,11 +272,35 @@ try {
             dotnet tool install --global dotnet-dump 2>&1 | Out-Host; $tool = Join-Path $env:USERPROFILE '.dotnet\tools\dotnet-dump.exe'
             $report = { param($name)
                 $dmp = Join-Path $env:TEMP "$name.dmp"; & $tool collect -p $f.Process.Id --type Full -o $dmp 2>&1 | Out-Null
-                $lines = @(foreach ($type in 'System.Windows.ContextLayoutManager', 'System.Windows.Media.MediaContext', 'Festivo.App.Views.MainWindow') {
-                    $found = & $tool analyze $dmp -c "dumpheap -type $type -short" -c 'exit' 2>&1 | Where-Object { $_ -match '^\s*([0-9a-f]{8,16})\s*$' } | ForEach-Object { $_.Trim() }
-                    foreach ($a in @($found) | Select-Object -First 6) { "#### $type $a"; & $tool analyze $dmp -c "dumpobj $a" -c 'exit' 2>&1 }
-                })
-                $lines += & $tool analyze $dmp -c 'dumpheap -type Exception -stat' -c 'clrstack -all' -c 'exit' 2>&1
+                $ask = { param([string[]]$commands) $a = @($commands | ForEach-Object { '-c'; $_ }); & $tool analyze $dmp @a -c 'exit' 2>&1 | ForEach-Object { "$_" } }
+                $find = { param($type) & $ask "dumpheap -type $type -short" | Where-Object { $_ -match '^\s*[0-9a-f]{8,16}\s*$' } | ForEach-Object { $_.Trim() } }
+                $lines = @()
+                $layout = & $ask @(& $find 'System.Windows.ContextLayoutManager' | Select-Object -First 1 | ForEach-Object { "dumpobj $_" })
+                $ui = ($layout | Where-Object { $_ -match '_dispatcher$' -and $_ -match 'instance ([0-9a-f]{16})' } | Select-Object -First 1) -replace '.*instance ([0-9a-f]{16}).*', '$1'
+                $lines += "#### UI dispatcher $ui"; $lines += $layout
+                $contexts = @(& $find 'System.Windows.Media.MediaContext')
+                foreach ($a in $contexts) {
+                    $o = & $ask "dumpobj $a"
+                    if (-not ($o -match 'Name:\s+System\.Windows\.Media\.MediaContext$') -or -not ($o -match "$ui _dispatcher")) { continue }
+                    $lines += "#### UI MediaContext $a"; $lines += $o
+                    foreach ($field in '_currentRenderOp', '_invokeOnRenderCallbacks', '_promoteRenderOpToInput', '_promoteRenderOpToRender', '_estimatedNextVSyncTimer', '_inputMarkerOp', 'Rendering') {
+                        $v = ($o | Where-Object { $_ -match "instance ([0-9a-f]{16}) $field`$" } | Select-Object -First 1) -replace '.*instance ([0-9a-f]{16}).*', '$1'
+                        if ($v -and $v -notmatch '^0+$') { $lines += "#### $field $v"; $lines += & $ask "dumpobj $v" }
+                    }
+                }
+                $lines += "#### Dispatcher"; $lines += & $ask "dumpobj $ui"
+                foreach ($q in '_measureQueue', '_arrangeQueue') {
+                    $v = ($layout | Where-Object { $_ -match "instance ([0-9a-f]{16}) $q`$" }) -replace '.*instance ([0-9a-f]{16}).*', '$1'
+                    $node = ((& $ask "dumpobj $v") | Where-Object { $_ -match 'instance ([0-9a-f]{16}) _head$' }) -replace '.*instance ([0-9a-f]{16}).*', '$1'
+                    foreach ($n in 1..12) {
+                        if (-not $node -or $node -match '^0+$') { break }
+                        $r = & $ask "dumpobj $node"
+                        $target = ($r | Where-Object { $_ -match 'instance ([0-9a-f]{16}) Target$' }) -replace '.*instance ([0-9a-f]{16}).*', '$1'
+                        $lines += "$q $target " + ((& $ask "dumpobj $target") | Where-Object { $_ -match '^Name:' })
+                        $node = ($r | Where-Object { $_ -match 'instance ([0-9a-f]{16}) Next$' }) -replace '.*instance ([0-9a-f]{16}).*', '$1'
+                    }
+                }
+                $lines += & $ask 'dumpheap -type Exception -stat'
                 $lines | Set-Content (Join-Path $logs "$name.txt"); Remove-Item $dmp -Force
             }
             $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
