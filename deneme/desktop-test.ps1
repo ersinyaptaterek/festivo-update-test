@@ -7,7 +7,7 @@
   Ortak işlevler upgrade-test.ps1'den alınır (yalnız işlev tanımları; betiğin kendisi çalışmaz).
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('acilis', 'fare', 'kabuk', 'gece')][string]$Scenario, [Parameter(Mandatory)][string]$Setups, [Parameter(Mandatory)][string]$Seed, [Parameter(Mandatory)][string]$Out)
+param([Parameter(Mandatory)][ValidateSet('acilis', 'fare', 'kabuk', 'gece', 'panel')][string]$Scenario, [Parameter(Mandatory)][string]$Setups, [Parameter(Mandatory)][string]$Seed, [Parameter(Mandatory)][string]$Out)
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { Write-Host 'DURDU: yalnız GitHub Actions makinesinde çalışır.'; exit 3 }
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -110,7 +110,7 @@ try {
             }
             Test-That 'REQ-12-29 Stüdyoda gerçek tuşlarla Ctrl+D, Delete, Ctrl+Z, Ctrl+Y' {
                 Open-Page $f.Window 'Tasarım Stüdyosu'; Start-Sleep 2
-                (Wait-Element $f.Window 'Klasik Çam' 'ListItem').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1
+                (Wait-Until { $l = @([Windows.Automation.AutomationElement]::FromHandle($f.Window).FindAll('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem))); if ($l.Count -ge 5) { $l[4] } } 20 'Katman listesi gelmedi').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1
                 [Desktop]::Front($f.Window)
                 $objects = { (Read-Settings).scene.objects.Count }; $n = & $objects; $steps = @($n)
                 foreach ($k in @(@(0x11), 0x44, 1), @(@(), 0x2E, 0), @(@(0x11), 0x5A, 1), @(@(0x11), 0x59, 0)) {
@@ -158,14 +158,16 @@ try {
             $clickThrough = { [Native2]::ClickThrough((Get-Overlay).Handle) }
             Test-That 'REQ-04-12 Düzenlemede süs gerçek fareyle başka dala taşınıyor ve saklanıyor' {
                 [Native2]::Chord(@(0x11, 0x12), 0x45); Start-Sleep 2
-                $before = @((Read-Settings).scene.objects[0].ornaments.pins).Count; $try = 0; $moved = $false
-                foreach ($y in 120, 170, 220, 270, 320) { foreach ($dx in -40, 0, 40, -70, 70) {
-                        if ($moved) { continue }; $try++
-                        [Native2]::Drag($tx + $dx, $work.Bottom - $y, $tx + $dx + 25, $work.Bottom - $y - 45); Start-Sleep -Milliseconds 1200
-                        $moved = @((Read-Settings).scene.objects[0].ornaments.pins).Count -gt $before
-                    } }
+                [Native2]::Move($tx, $ty); [void](Wait-Until { -not (& $clickThrough) } 10 'Düzenleme açılmadı')
+                $pins = { ConvertTo-Json @((Read-Settings).scene.objects[0].ornaments.pins) -Depth 9 -Compress }
+                $before = & $pins; $x0 = (Read-Settings).scene.objects[0].x; $try = 0; $moved = $false
+                # Örnek sahnedeki süslerin yerleri (1024x768 ekran): kırmızı top, altın çan, fotoğraflı süs
+                foreach ($p in @(815, 475), @(882, 470), @(921, 530)) {
+                    if ($moved) { continue }; $try++
+                    [Native2]::Drag($p[0], $p[1], 850, 400); Start-Sleep -Milliseconds 2500; $moved = (& $pins) -ne $before
+                }
                 Save-Screen 'sus-tasindi'; Assert $moved "$try sürüklemede süs yakalanmadı"
-                $o = (Read-Settings).scene.objects[0]; "$try. sürüklemede; sabitlenen süs $before → $(@($o.ornaments.pins).Count), ağacın yeri $($o.x)"
+                $x1 = (Read-Settings).scene.objects[0].x; Assert ($x0 -eq $x1) "Ağaç da oynadı: $x0 → $x1"; "$try. sürüklemede süs taşındı ve kaydedildi, ağaç yerinde"
             }
             Test-That 'REQ-03-22 Masaüstünde boş yere tıklayınca düzenleme bitiyor' {
                 [Native2]::Move($tx, $ty); [void](Wait-Until { -not (& $clickThrough) } 10 'Düzenleme açık değil (katman tıklamayı yakalamıyor)')
@@ -202,9 +204,14 @@ try {
                 Show-Desktop; Wait-Tree $bare $true 20 'Süsler dönmedi'; 'gizlendi ve döndü'
             }
             Test-That 'REQ-03-11 Tam ekran program açılınca süsler gizleniyor, kapanınca dönüyor' {
-                $w = [Windows.Forms.Form]::new(); $w.FormBorderStyle = 'None'; $w.Bounds = $screen; $w.StartPosition = 'Manual'; $w.BackColor = 'Black'; $w.TopMost = $false; $w.Show(); [Desktop]::Front($w.Handle)
-                $hidden = Wait-Until { [Windows.Forms.Application]::DoEvents(); if (-not (Get-Overlay)) { 'pencere gizli' } } 20 'Katman gizlenmedi'
-                $w.Close(); $w.Dispose(); Show-Desktop; Wait-Tree $bare $true 20 'Süsler dönmedi'; "$hidden; kapanınca döndü"
+                $w = [Windows.Forms.Form]::new(); $w.FormBorderStyle = 'None'; $w.StartPosition = 'Manual'; $w.Bounds = $screen; $w.BackColor = 'Black'
+                try {
+                    $w.Show(); [Desktop]::Front($w.Handle)
+                    # Gerçek tıklama pencereyi öne getirir (SetForegroundWindow tek başına yetmeyebilir)
+                    foreach ($i in 1..3) { [Windows.Forms.Application]::DoEvents(); [Native2]::Move(500, 400); [Native2]::Button($false); Start-Sleep -Milliseconds 300 }
+                    $hidden = Wait-Until { [Windows.Forms.Application]::DoEvents(); if (-not (Get-Overlay)) { 'gizlendi' } } 20 'Katman gizlenmedi'
+                } finally { $w.Close(); $w.Dispose(); [Windows.Forms.Application]::DoEvents() }
+                Show-Desktop; Wait-Tree $bare $true 20 'Süsler dönmedi'; "$hidden; kapanınca döndü"
             }
             foreach ($round in 1, 2) {
                 Test-That "REQ-03-14 Explorer yeniden başlayınca süsler masaüstünde kalıyor ($round)" {
@@ -230,6 +237,33 @@ try {
                 [Native2]::AutoHide($false); Start-Sleep 2; 'görüntüler gözle incelenir'
             }
             Test-That 'Günlük temiz' { $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | '); 'hata yok' }
+            Stop-Festivo $f
+        }
+        'panel' {
+            # Panelin sayfa alanı hiçbir geçişte boş kalmamalı
+            Set-Data { param($s) $s.theme = 'dark' }; $f = Start-Festivo $vNew
+            $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+            $steps = [ordered]@{
+                'açılıştan sonra' = { }
+                'küçültüp geri getirince' = { Invoke-Button $f.Window '^Simge durumuna küçült$'; Start-Sleep 2; [Native2]::Restore($f.Window); Start-Sleep 2 }
+                'Ctrl+Alt+M sonrası' = { [Native2]::Chord(@(0x11, 0x12), 0x4D); Start-Sleep 2; [Native2]::Chord(@(0x11, 0x12), 0x4D); Start-Sleep 1 }
+                'Windows teması değişince' = { foreach ($v in 0, 1, 0) { Set-ItemProperty $key AppsUseLightTheme $v; [Native2]::BroadcastTheme(); Start-Sleep 1 } }
+            }
+            $n = 0
+            foreach ($s in $steps.GetEnumerator()) {
+                $n++
+                Test-That "Panel sayfaları doluyor: $($s.Key)" {
+                    & $s.Value; $bad = @(); $low = 1.0
+                    foreach ($page in 'Tasarım Stüdyosu', 'Noel Baba', 'Ayarlar', 'Ses ve Müzik', 'Dekorlar', 'Genel Bakış') {
+                        [Desktop]::Front($f.Window); Open-Page $f.Window $page
+                        $r1 = [Desktop+Rect]::new(); [void][Desktop]::GetWindowRect($f.Window, [ref]$r1)
+                        $box = [Drawing.Rectangle]::new([Math]::Max(0, $r1.Left) + 260, 60, 460, 560)
+                        $d = [Native2]::Detail((Get-Shot $box)); $low = [Math]::Min($low, $d)
+                        if ($d -lt 0.01) { Save-Screen "bos-$n-$page"; Start-Sleep 5; $d2 = [Native2]::Detail((Get-Shot $box)); Save-Screen "bos-$n-$page-5sn"; $bad += "$page ($($d.ToString('0.000')), 5 sn sonra $($d2.ToString('0.000')))" }
+                    }
+                    Save-Screen "panel-$n"; Assert ($bad.Count -eq 0) ($bad -join ', '); "6 sayfa, en düşük doluluk $($low.ToString('0.000'))"
+                }
+            }
             Stop-Festivo $f
         }
         'gece' {

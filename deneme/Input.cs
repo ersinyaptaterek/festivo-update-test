@@ -73,6 +73,8 @@ public static class Native2
     public static double Brightness(Bitmap b) => Sum(b, (r, g, bl) => (r + g + bl) / 765.0);
     /// <summary>Ateş renginde (kırmızı-turuncu, parlak) piksel oranı.</summary>
     public static double Warmth(Bitmap b) => Sum(b, (r, g, bl) => r > 190 && r > bl + 90 && g > 60 ? 1 : 0);
+    /// <summary>Sol üst köşenin renginden ayrılan piksel oranı: düz (boş) alanda 0'a yakındır.</summary>
+    public static double Detail(Bitmap b) { var c = b.GetPixel(0, 0); return Sum(b, (r, g, bl) => Math.Abs(r - c.R) + Math.Abs(g - c.G) + Math.Abs(bl - c.B) > 60 ? 1 : 0); }
     /// <summary>Belirgin değişen piksel oranı.</summary>
     public static double Different(Bitmap a, Bitmap b)
     {
