@@ -12,15 +12,50 @@
   "paused": false,
   "pauseOnFullscreen": true,
   "pauseOnBattery": false,
+  "automation": {
+    "apps": [],
+    "hideInPresentation": false,
+    "pauseWhenLocked": true,
+    "idle": "None",
+    "idleMinutes": 10,
+    "season": false,
+    "seasonFromMonth": 12,
+    "seasonFromDay": 1,
+    "seasonToMonth": 1,
+    "seasonToDay": 10,
+    "hours": false,
+    "hoursFrom": 540,
+    "hoursTo": 1380,
+    "onDays": false,
+    "days": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday"
+    ],
+    "night": false,
+    "nightFrom": 1260,
+    "nightTo": 420,
+    "nightBrightness": 0.45
+  },
   "startWithWindows": false,
   "performance": "Custom",
   "customFps": 24,
+  "gpu": "Auto",
+  "dynamicFps": true,
   "reduceMotion": false,
+  "textScale": 1,
+  "highContrast": false,
+  "colorSafePanel": false,
+  "mica": false,
   "allowFastFlashing": false,
   "brightnessLimit": 0.7,
   "monitorScope": "primary",
   "monitorUpgradePending": false,
-  "activeProfileId": "c3f66c7f-fbda-47dd-b28a-95e3e85514ac",
+  "activeProfileId": "4f1c8db4-29ff-4961-b740-e8a638c88bff",
   "schedules": [],
   "activeScheduleRun": null,
   "updates": {
@@ -31,17 +66,18 @@
     "skippedVersion": null
   },
   "monitorProfiles": [],
+  "monitorLayouts": [],
   "soundEnabled": false,
   "savedMessages": [
     {
-      "id": "aa9b3745-053a-4215-b4a1-fc641dead19e",
+      "id": "618f157b-aa79-41d8-b451-5262a28d8ab0",
       "text": "Mutlu y\u0131llar, \u0130\u011Fdeli \u00C7\u0131nar!",
       "fontFamily": "Finlandica Headline",
       "style": "Gold",
       "placement": "BelowTree",
       "sizeDip": 30,
       "glow": true,
-      "savedUtc": "2026-12-31T13:20:16.1470609+00:00"
+      "savedUtc": "2026-12-31T14:49:07.3485833+00:00"
     }
   ],
   "recentColors": [],
@@ -117,11 +153,21 @@
       "key": "R",
       "enabled": true,
       "display": "Ctrl\u002BAlt\u002BR"
+    },
+    {
+      "action": "keepsake",
+      "ctrl": true,
+      "alt": true,
+      "shift": false,
+      "win": false,
+      "key": "N",
+      "enabled": true,
+      "display": "Ctrl\u002BAlt\u002BN"
     }
   ],
   "scene": {
     "schemaVersion": 1,
-    "id": "727b985c-edd3-4aa7-8b3a-cadc20ee4b5b",
+    "id": "44030180-9503-42ab-a4d3-88c973b96ffc",
     "name": "Classic Christmas",
     "objects": [
       {
@@ -176,7 +222,7 @@
           ]
         },
         "needleTint": null,
-        "id": "55d34f30-910a-419d-a59a-f19aaca76330",
+        "id": "9af20009-1d22-4e00-b51c-97a5c8cd48d8",
         "monitorId": "primary",
         "x": 0.885,
         "y": 0.985,
@@ -219,7 +265,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "b026f670-f313-49f3-8986-106124352db4",
+        "id": "6a757874-7337-422c-8116-d4af9049b67c",
         "monitorId": "primary",
         "x": 0.5,
         "y": 0.5,
@@ -229,7 +275,7 @@
         "visible": true,
         "locked": false,
         "opacity": 1,
-        "parentId": "55d34f30-910a-419d-a59a-f19aaca76330",
+        "parentId": "9af20009-1d22-4e00-b51c-97a5c8cd48d8",
         "assetRef": null,
         "animation": {
           "speed": 1,
@@ -262,7 +308,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "f5a43d4e-0565-4466-ad28-2217ae5b3e1a",
+        "id": "f33c996d-c4d0-4731-b5c3-61838ea89e03",
         "monitorId": "primary",
         "x": 0,
         "y": 0,
@@ -311,11 +357,26 @@
       "everyMinutes": 10,
       "showSeconds": 30
     },
+    "countdown": {
+      "showSeconds": true,
+      "showDate": true,
+      "showYear": true,
+      "message": "",
+      "celebrate": true,
+      "hourScene": true,
+      "tenMinuteLights": true,
+      "lastMinute": true,
+      "fireworksSeconds": 60,
+      "sleigh": true,
+      "confetti": true,
+      "returnMinutes": 5,
+      "midnightMessage": ""
+    },
     "lightsEnabled": true,
     "treesEnabled": true,
     "decorsEnabled": true,
     "textEnabled": true,
-    "modifiedUtc": "2026-12-31T13:20:16.1459208+00:00"
+    "modifiedUtc": "2026-12-31T14:49:07.3458574+00:00"
   },
   "imagesToClean": [],
   "lastCelebratedYear": 0,

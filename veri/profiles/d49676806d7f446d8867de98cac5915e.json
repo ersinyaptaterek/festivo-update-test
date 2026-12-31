@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
-  "id": "c3f66c7f-fbda-47dd-b28a-95e3e85514ac",
-  "name": "Y\u00FCkseltme profili A\u011Fa\u00E7",
-  "favorite": true,
-  "createdUtc": "2026-12-31T13:20:16.1615081+00:00",
-  "modifiedUtc": "2026-12-31T13:20:16.1615083+00:00",
+  "id": "d4967680-6d7f-446d-8867-de98cac5915e",
+  "name": "\u0130kinci profil",
+  "favorite": false,
+  "createdUtc": "2026-12-31T14:49:07.6897779+00:00",
+  "modifiedUtc": "2026-12-31T14:49:07.6897781+00:00",
   "scene": {
     "schemaVersion": 1,
-    "id": "727b985c-edd3-4aa7-8b3a-cadc20ee4b5b",
+    "id": "44030180-9503-42ab-a4d3-88c973b96ffc",
     "name": "Classic Christmas",
     "objects": [
       {
@@ -62,7 +62,7 @@
           ]
         },
         "needleTint": null,
-        "id": "55d34f30-910a-419d-a59a-f19aaca76330",
+        "id": "9af20009-1d22-4e00-b51c-97a5c8cd48d8",
         "monitorId": "primary",
         "x": 0.885,
         "y": 0.985,
@@ -105,7 +105,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "b026f670-f313-49f3-8986-106124352db4",
+        "id": "6a757874-7337-422c-8116-d4af9049b67c",
         "monitorId": "primary",
         "x": 0.5,
         "y": 0.5,
@@ -115,7 +115,7 @@
         "visible": true,
         "locked": false,
         "opacity": 1,
-        "parentId": "55d34f30-910a-419d-a59a-f19aaca76330",
+        "parentId": "9af20009-1d22-4e00-b51c-97a5c8cd48d8",
         "assetRef": null,
         "animation": {
           "speed": 1,
@@ -148,7 +148,7 @@
         "randomness": 0.5,
         "syncGroup": "",
         "points": [],
-        "id": "f5a43d4e-0565-4466-ad28-2217ae5b3e1a",
+        "id": "f33c996d-c4d0-4731-b5c3-61838ea89e03",
         "monitorId": "primary",
         "x": 0,
         "y": 0,
@@ -169,7 +169,7 @@
     ],
     "snow": {
       "enabled": true,
-      "density": 77,
+      "density": 33,
       "speed": 1,
       "size": 1,
       "wind": 0.4,
@@ -197,11 +197,26 @@
       "everyMinutes": 10,
       "showSeconds": 30
     },
+    "countdown": {
+      "showSeconds": true,
+      "showDate": true,
+      "showYear": true,
+      "message": "",
+      "celebrate": true,
+      "hourScene": true,
+      "tenMinuteLights": true,
+      "lastMinute": true,
+      "fireworksSeconds": 60,
+      "sleigh": true,
+      "confetti": true,
+      "returnMinutes": 5,
+      "midnightMessage": ""
+    },
     "lightsEnabled": true,
     "treesEnabled": true,
     "decorsEnabled": true,
     "textEnabled": true,
-    "modifiedUtc": "2026-12-31T13:20:16.1459208+00:00"
+    "modifiedUtc": "2026-12-31T14:49:07.3458574+00:00"
   },
   "monitors": [],
   "monitorScope": "primary",

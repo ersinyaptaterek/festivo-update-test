@@ -1,9 +1,9 @@
 {
-  "1.1.0": [
+  "1.2.0": [
     {
       "grup": "üçüncü taraf lisansları",
       "yol": "THIRD-PARTY-NOTICES.md",
-      "sha256": "A403F0B8151999EE37B1520FFC26C73A1D644639687FEB69C5BD9DF26369EF92"
+      "sha256": "852F275809EB473E1F53CB4E264230C06AAE5D81E53A6C86F939D63EEE869425"
     },
     {
       "grup": "üçüncü taraf lisansları",
@@ -151,7 +151,7 @@
       "sha256": "7C159A4FF8F7CF96A06233A191D715B3D799CA25705C25362727061FD51994B3"
     }
   ],
-  "1.2.0": [
+  "1.3.0": [
     {
       "grup": "üçüncü taraf lisansları",
       "yol": "THIRD-PARTY-NOTICES.md",
