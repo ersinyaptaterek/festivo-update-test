@@ -170,7 +170,7 @@ try {
                 Save-Screen 'sus-tasindi'; Assert $moved "$try sürüklemede süs yakalanmadı"
                 $x1 = (Read-Settings).scene.objects[0].x; Assert ($x0 -eq $x1) "Ağaç da oynadı: $x0 → $x1"; "$try. sürüklemede süs taşındı ve kaydedildi, ağaç yerinde"
             }
-            Test-That 'REQ-03-22 Masaüstünde boş yere tıklayınca düzenleme bitiyor' {
+            Test-That 'REQ-03-31 Masaüstünde boş yere tıklayınca düzenleme bitiyor' {
                 [Native2]::Move($tx, $ty); [void](Wait-Until { -not (& $clickThrough) } 10 'Düzenleme açık değil (katman tıklamayı yakalamıyor)')
                 [Native2]::Move([int]($screen.Width * 0.6), 200); Start-Sleep 1; [Native2]::Button($false); Start-Sleep 2
                 [Native2]::Move($tx, $ty); Start-Sleep 2; Save-Screen 'duzenleme-bitti'

@@ -15,14 +15,17 @@ concurrency:
 
 jobs:
   scenario:
-    name: Masaüstü (${{ matrix.scenario }}${{ matrix.no }})
+    name: Masaüstü (${{ matrix.scenario }} ${{ matrix.kopya }})
     runs-on: windows-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        scenario: [bos-ikisi]
-        no: [1, 2, 3, 4, 5, 6]
+        scenario: [acilis, fare, kabuk, gece, panel, bos-ikisi]
+        kopya: [1]
+        include:
+          - { scenario: bos-ikisi, kopya: 2 }
+          - { scenario: bos-ikisi, kopya: 3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Kurulum dosyasını birleştir ve özetini doğrula
@@ -38,6 +41,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: masaustu-sonuc-${{ matrix.scenario }}${{ matrix.no }}
+          name: masaustu-sonuc-${{ matrix.scenario }}-${{ matrix.kopya }}
           path: sonuc/
           retention-days: 30
