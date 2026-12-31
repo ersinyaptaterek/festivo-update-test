@@ -7,7 +7,7 @@
   Ortak işlevler upgrade-test.ps1'den alınır (yalnız işlev tanımları; betiğin kendisi çalışmaz).
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('acilis', 'fare', 'kabuk', 'gece', 'panel')][string]$Scenario, [Parameter(Mandatory)][string]$Setups, [Parameter(Mandatory)][string]$Seed, [Parameter(Mandatory)][string]$Out)
+param([Parameter(Mandatory)][ValidateSet('acilis', 'fare', 'kabuk', 'gece', 'panel', 'bos-tema', 'bos-kucult', 'bos-ikisi')][string]$Scenario, [Parameter(Mandatory)][string]$Setups, [Parameter(Mandatory)][string]$Seed, [Parameter(Mandatory)][string]$Out)
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { Write-Host 'DURDU: yalnız GitHub Actions makinesinde çalışır.'; exit 3 }
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -266,6 +266,24 @@ try {
                 }
             }
             Stop-Festivo $f
+        }
+        { $_ -like 'bos-*' } {
+            # Boş kalan paneli yakalar: hangi adım tetikliyor, o anda arayüz iş parçacığı ne yapıyor (dotnet-stack)
+            dotnet tool install --global dotnet-stack 2>&1 | Out-Host; $tool = Join-Path $env:USERPROFILE '.dotnet\tools\dotnet-stack.exe'
+            $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+            Set-ItemProperty $key AppsUseLightTheme 0
+            foreach ($i in 1..7) {
+                Set-Data { param($s) $s.theme = 'system' }; $f = Start-Festivo $vNew; [Desktop]::Front($f.Window)
+                Test-That "Tur $i ($Scenario)" {
+                    $look = { param($n) $r1 = [Desktop+Rect]::new(); [void][Desktop]::GetWindowRect($f.Window, [ref]$r1); $d = [Native2]::Detail((Get-Shot ([Drawing.Rectangle]::new([Math]::Max(0, $r1.Left) + 260, 60, 460, 560)))); if ($d -lt 0.01) { Save-Screen "tur$i-$n" }; $d }
+                    if ($Scenario -ne 'bos-kucult') { foreach ($v in 0, 1, 0) { Set-ItemProperty $key AppsUseLightTheme $v; [Native2]::BroadcastTheme(); Start-Sleep 2 } }
+                    if ($Scenario -ne 'bos-tema') { Invoke-Button $f.Window '^Simge durumuna küçült$'; Start-Sleep 2; [Native2]::Restore($f.Window); Start-Sleep 2 }
+                    $d0 = & $look 'once'; Open-Page $f.Window 'Tasarım Stüdyosu'; Start-Sleep 2; $d1 = & $look 'sonra'
+                    if ($d1 -lt 0.01) { foreach ($k in 1..6) { & $tool report -p $f.Process.Id | Set-Content (Join-Path $logs "yigin-tur$i-$k.txt") } }
+                    Assert ($d0 -ge 0.01 -and $d1 -ge 0.01) "doluluk önce $($d0.ToString('0.000')), sonra $($d1.ToString('0.000'))"; "önce $($d0.ToString('0.000')), sonra $($d1.ToString('0.000'))"
+                }
+                Stop-Leftover
+            }
         }
         'gece' {
             Set-Data { param($s) }
