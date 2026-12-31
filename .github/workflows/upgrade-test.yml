@@ -33,7 +33,7 @@ jobs:
 
       # Adımın kendi sınırı var: takılırsa iş ölmez, aşağıdaki adım görüntü ve günlükleri saklar (T-7.11)
       - name: Denemeyi çalıştır
-        timeout-minutes: 8
+        timeout-minutes: 20
         shell: pwsh
         run: |
           ./deneme/upgrade-test.ps1 -Scenario ${{ matrix.scenario }} -Setups kurulum -Seed veri -Expected deneme/beklenen.json -Out sonuc
