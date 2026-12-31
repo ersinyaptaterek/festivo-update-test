@@ -1,152 +1,306 @@
-[
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "THIRD-PARTY-NOTICES.md",
-    "sha256": "A403F0B8151999EE37B1520FFC26C73A1D644639687FEB69C5BD9DF26369EF92"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/SkiaSharp/LICENSE.txt",
-    "sha256": "89101E35A8C66FD4D6DFFC1763259161D35CB564C169714EC227A768C89F2938"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/SkiaSharp/THIRD-PARTY-NOTICES.txt",
-    "sha256": "21504C46C4C58AA64C1055BD2DCBC5F9A136B4B8C412ED3CC6740E22C5B127F5"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/CommunityToolkit.Mvvm/License.md",
-    "sha256": "651997EF19DBB9ECB8DD660DBC86444A65AF21F18CFE08DAA69BF201CD5CFDFC"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/Microsoft.Extensions/LICENSE.TXT",
-    "sha256": "D7A68596AB69B06F51CA278A6545148E4269A9381C26D597C13DF5D88E08CF5B"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/Microsoft.Extensions/THIRD-PARTY-NOTICES.TXT",
-    "sha256": "6D15E10A101C6BFFF2AB4429ED061BF76C456FC4B23AD6B03E0D0F8377148A21"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/Serilog/LICENSE",
-    "sha256": "DC1F5D2D43C5531DFE0ACAF4E950EA5DBE3E61E1850CF0E983BDA7EFC10D6693"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/Serilog.Sinks.File/LICENSE",
-    "sha256": "E03BA41D7FAB20700769FE4118BAB50D800CB74F990353A05D2F5FFF1C228363"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/Serilog.Extensions.Logging/LICENSE",
-    "sha256": "2E54CD84A645BEA25943C75DD8AE67CB291E66A47A11578333C9B4B3B6B86C85"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/dotnet-runtime/LICENSE.TXT",
-    "sha256": "D7A68596AB69B06F51CA278A6545148E4269A9381C26D597C13DF5D88E08CF5B"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/dotnet-runtime/THIRD-PARTY-NOTICES.TXT",
-    "sha256": "30223B42688D7BD349B4DCF0008EE14B4F2364A6A7FC504EE2E4276F873C7E20"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/WindowsDesktop/LICENSE.txt",
-    "sha256": "A89886665765362EB77E0F8E26602C924520041D1711B2EEDC136434FE4D01AB"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/WindowsDesktop/WPF-THIRD-PARTY-NOTICES.TXT",
-    "sha256": "D9D14B48BBEAF60D2B528D8C086AF1BAAAB70F2EBBAAF1CCB11C1C16A08BDAEB"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/WindowsDesktop/WinForms-THIRD-PARTY-NOTICES.TXT",
-    "sha256": "2FFE89F325685881E9FB3A64451632ABE784DB07A193A2633B241EA8D85E7A85"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/InnoSetup/license.txt",
-    "sha256": "2E5346868C2A18434489824E11D65C3031620F792FEFC415D05F19CD441ABF5C"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/third-party/manifest.json",
-    "sha256": "CC0438C8F17B0EA02319CAA98587BFF98A4469035A8E980DF7ED3250558DAE2E"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/fonts/AlegreyaSans-OFL.txt",
-    "sha256": "6222B580F51D93A72EA22FF97EEC4B03279016545B5B2BEBB2EA76519372EB85"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/fonts/ComforterBrush-OFL.txt",
-    "sha256": "1534EB41D9E1CC17F315B913E192E9C3D406484616AC98CE5FE81EBC124299C2"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/fonts/DMMono-OFL.txt",
-    "sha256": "2BADA5EA45C3C63B7F1EA1F88CE9672C9E4F0C42B2C3B7378949084FE55A3066"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/fonts/FinlandicaHeadline-OFL.txt",
-    "sha256": "C61A023D26732E8E2B5D224DDF33CD2E72C46DAA194DDBAFEF1EA1DEC5278769"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/fonts/FinlandicaText-OFL.txt",
-    "sha256": "741A51658ED022936B6C062BB68F7474B6257E27B2014E81E12DA5153A185B21"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/fonts/Gloock-OFL.txt",
-    "sha256": "835F66C44586F3222EE4D0B3C8E61FB65BBAAD459222D2C8157265B1F7C99748"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/fonts/GreatVibes-OFL.txt",
-    "sha256": "30D8752328663A764510DA4F9DCA9CF7F5A1F09E97CA32F4550A9DFEDB676CF5"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/fonts/Kurale-OFL.txt",
-    "sha256": "EAEA988150EADF6156C8B18C7FB30208A1B204A2D305A161134F3DCD44BC21AD"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/fonts/MarckScript-OFL.txt",
-    "sha256": "7FB08B4F43BD1CE0DCB7FA50A2C69676C9FDF5AA40DCF8790EFA9F5E8FDCC329"
-  },
-  {
-    "grup": "üçüncü taraf lisansları",
-    "yol": "licenses/fonts/YesevaOne-OFL.txt",
-    "sha256": "26BB71082DEE9EDE9E0E8C00CDF520DDED4FD52A4F1D5A0FEF2B29E362B0A0E5"
-  },
-  {
-    "grup": "lisans sözleşmesi (tr, en)",
-    "yol": "LISANS-SOZLESMESI.txt",
-    "sha256": "8ED3D4951901E768137BF4B121A6BF852D0E5C2E75B4637F64A74A874AA69CF2"
-  },
-  {
-    "grup": "lisans sözleşmesi (tr, en)",
-    "yol": "LICENSE-AGREEMENT.txt",
-    "sha256": "2D2373E0095B17EAC6B2138B9894CC7B76CEA186CE9E23D1283C9818988B0BF2"
-  },
-  {
-    "grup": "gizlilik politikası (tr, en)",
-    "yol": "GIZLILIK.md",
-    "sha256": "D6B8ED34D43D40EA53058FB553C4BA58327D98A12306AA19196EE71A0A22E76A"
-  },
-  {
-    "grup": "gizlilik politikası (tr, en)",
-    "yol": "PRIVACY.md",
-    "sha256": "7C159A4FF8F7CF96A06233A191D715B3D799CA25705C25362727061FD51994B3"
-  }
-]
+{
+  "1.1.0": [
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "THIRD-PARTY-NOTICES.md",
+      "sha256": "A403F0B8151999EE37B1520FFC26C73A1D644639687FEB69C5BD9DF26369EF92"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/SkiaSharp/LICENSE.txt",
+      "sha256": "89101E35A8C66FD4D6DFFC1763259161D35CB564C169714EC227A768C89F2938"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/SkiaSharp/THIRD-PARTY-NOTICES.txt",
+      "sha256": "21504C46C4C58AA64C1055BD2DCBC5F9A136B4B8C412ED3CC6740E22C5B127F5"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/CommunityToolkit.Mvvm/License.md",
+      "sha256": "651997EF19DBB9ECB8DD660DBC86444A65AF21F18CFE08DAA69BF201CD5CFDFC"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/Microsoft.Extensions/LICENSE.TXT",
+      "sha256": "D7A68596AB69B06F51CA278A6545148E4269A9381C26D597C13DF5D88E08CF5B"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/Microsoft.Extensions/THIRD-PARTY-NOTICES.TXT",
+      "sha256": "6D15E10A101C6BFFF2AB4429ED061BF76C456FC4B23AD6B03E0D0F8377148A21"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/Serilog/LICENSE",
+      "sha256": "DC1F5D2D43C5531DFE0ACAF4E950EA5DBE3E61E1850CF0E983BDA7EFC10D6693"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/Serilog.Sinks.File/LICENSE",
+      "sha256": "E03BA41D7FAB20700769FE4118BAB50D800CB74F990353A05D2F5FFF1C228363"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/Serilog.Extensions.Logging/LICENSE",
+      "sha256": "2E54CD84A645BEA25943C75DD8AE67CB291E66A47A11578333C9B4B3B6B86C85"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/dotnet-runtime/LICENSE.TXT",
+      "sha256": "D7A68596AB69B06F51CA278A6545148E4269A9381C26D597C13DF5D88E08CF5B"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/dotnet-runtime/THIRD-PARTY-NOTICES.TXT",
+      "sha256": "30223B42688D7BD349B4DCF0008EE14B4F2364A6A7FC504EE2E4276F873C7E20"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/WindowsDesktop/LICENSE.txt",
+      "sha256": "A89886665765362EB77E0F8E26602C924520041D1711B2EEDC136434FE4D01AB"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/WindowsDesktop/WPF-THIRD-PARTY-NOTICES.TXT",
+      "sha256": "D9D14B48BBEAF60D2B528D8C086AF1BAAAB70F2EBBAAF1CCB11C1C16A08BDAEB"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/WindowsDesktop/WinForms-THIRD-PARTY-NOTICES.TXT",
+      "sha256": "2FFE89F325685881E9FB3A64451632ABE784DB07A193A2633B241EA8D85E7A85"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/InnoSetup/license.txt",
+      "sha256": "2E5346868C2A18434489824E11D65C3031620F792FEFC415D05F19CD441ABF5C"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/manifest.json",
+      "sha256": "CC0438C8F17B0EA02319CAA98587BFF98A4469035A8E980DF7ED3250558DAE2E"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/AlegreyaSans-OFL.txt",
+      "sha256": "6222B580F51D93A72EA22FF97EEC4B03279016545B5B2BEBB2EA76519372EB85"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/ComforterBrush-OFL.txt",
+      "sha256": "1534EB41D9E1CC17F315B913E192E9C3D406484616AC98CE5FE81EBC124299C2"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/DMMono-OFL.txt",
+      "sha256": "2BADA5EA45C3C63B7F1EA1F88CE9672C9E4F0C42B2C3B7378949084FE55A3066"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/FinlandicaHeadline-OFL.txt",
+      "sha256": "C61A023D26732E8E2B5D224DDF33CD2E72C46DAA194DDBAFEF1EA1DEC5278769"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/FinlandicaText-OFL.txt",
+      "sha256": "741A51658ED022936B6C062BB68F7474B6257E27B2014E81E12DA5153A185B21"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/Gloock-OFL.txt",
+      "sha256": "835F66C44586F3222EE4D0B3C8E61FB65BBAAD459222D2C8157265B1F7C99748"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/GreatVibes-OFL.txt",
+      "sha256": "30D8752328663A764510DA4F9DCA9CF7F5A1F09E97CA32F4550A9DFEDB676CF5"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/Kurale-OFL.txt",
+      "sha256": "EAEA988150EADF6156C8B18C7FB30208A1B204A2D305A161134F3DCD44BC21AD"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/MarckScript-OFL.txt",
+      "sha256": "7FB08B4F43BD1CE0DCB7FA50A2C69676C9FDF5AA40DCF8790EFA9F5E8FDCC329"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/YesevaOne-OFL.txt",
+      "sha256": "26BB71082DEE9EDE9E0E8C00CDF520DDED4FD52A4F1D5A0FEF2B29E362B0A0E5"
+    },
+    {
+      "grup": "lisans sözleşmesi (tr, en)",
+      "yol": "LISANS-SOZLESMESI.txt",
+      "sha256": "8ED3D4951901E768137BF4B121A6BF852D0E5C2E75B4637F64A74A874AA69CF2"
+    },
+    {
+      "grup": "lisans sözleşmesi (tr, en)",
+      "yol": "LICENSE-AGREEMENT.txt",
+      "sha256": "2D2373E0095B17EAC6B2138B9894CC7B76CEA186CE9E23D1283C9818988B0BF2"
+    },
+    {
+      "grup": "gizlilik politikası (tr, en)",
+      "yol": "GIZLILIK.md",
+      "sha256": "D6B8ED34D43D40EA53058FB553C4BA58327D98A12306AA19196EE71A0A22E76A"
+    },
+    {
+      "grup": "gizlilik politikası (tr, en)",
+      "yol": "PRIVACY.md",
+      "sha256": "7C159A4FF8F7CF96A06233A191D715B3D799CA25705C25362727061FD51994B3"
+    }
+  ],
+  "1.2.0": [
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "THIRD-PARTY-NOTICES.md",
+      "sha256": "852F275809EB473E1F53CB4E264230C06AAE5D81E53A6C86F939D63EEE869425"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/SkiaSharp/LICENSE.txt",
+      "sha256": "89101E35A8C66FD4D6DFFC1763259161D35CB564C169714EC227A768C89F2938"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/SkiaSharp/THIRD-PARTY-NOTICES.txt",
+      "sha256": "21504C46C4C58AA64C1055BD2DCBC5F9A136B4B8C412ED3CC6740E22C5B127F5"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/CommunityToolkit.Mvvm/License.md",
+      "sha256": "651997EF19DBB9ECB8DD660DBC86444A65AF21F18CFE08DAA69BF201CD5CFDFC"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/Microsoft.Extensions/LICENSE.TXT",
+      "sha256": "D7A68596AB69B06F51CA278A6545148E4269A9381C26D597C13DF5D88E08CF5B"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/Microsoft.Extensions/THIRD-PARTY-NOTICES.TXT",
+      "sha256": "6D15E10A101C6BFFF2AB4429ED061BF76C456FC4B23AD6B03E0D0F8377148A21"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/Serilog/LICENSE",
+      "sha256": "DC1F5D2D43C5531DFE0ACAF4E950EA5DBE3E61E1850CF0E983BDA7EFC10D6693"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/Serilog.Sinks.File/LICENSE",
+      "sha256": "E03BA41D7FAB20700769FE4118BAB50D800CB74F990353A05D2F5FFF1C228363"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/Serilog.Extensions.Logging/LICENSE",
+      "sha256": "2E54CD84A645BEA25943C75DD8AE67CB291E66A47A11578333C9B4B3B6B86C85"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/dotnet-runtime/LICENSE.TXT",
+      "sha256": "D7A68596AB69B06F51CA278A6545148E4269A9381C26D597C13DF5D88E08CF5B"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/dotnet-runtime/THIRD-PARTY-NOTICES.TXT",
+      "sha256": "30223B42688D7BD349B4DCF0008EE14B4F2364A6A7FC504EE2E4276F873C7E20"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/WindowsDesktop/LICENSE.txt",
+      "sha256": "A89886665765362EB77E0F8E26602C924520041D1711B2EEDC136434FE4D01AB"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/WindowsDesktop/WPF-THIRD-PARTY-NOTICES.TXT",
+      "sha256": "D9D14B48BBEAF60D2B528D8C086AF1BAAAB70F2EBBAAF1CCB11C1C16A08BDAEB"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/WindowsDesktop/WinForms-THIRD-PARTY-NOTICES.TXT",
+      "sha256": "2FFE89F325685881E9FB3A64451632ABE784DB07A193A2633B241EA8D85E7A85"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/InnoSetup/license.txt",
+      "sha256": "2E5346868C2A18434489824E11D65C3031620F792FEFC415D05F19CD441ABF5C"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/third-party/manifest.json",
+      "sha256": "CC0438C8F17B0EA02319CAA98587BFF98A4469035A8E980DF7ED3250558DAE2E"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/AlegreyaSans-OFL.txt",
+      "sha256": "6222B580F51D93A72EA22FF97EEC4B03279016545B5B2BEBB2EA76519372EB85"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/ComforterBrush-OFL.txt",
+      "sha256": "1534EB41D9E1CC17F315B913E192E9C3D406484616AC98CE5FE81EBC124299C2"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/DMMono-OFL.txt",
+      "sha256": "2BADA5EA45C3C63B7F1EA1F88CE9672C9E4F0C42B2C3B7378949084FE55A3066"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/FinlandicaHeadline-OFL.txt",
+      "sha256": "C61A023D26732E8E2B5D224DDF33CD2E72C46DAA194DDBAFEF1EA1DEC5278769"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/FinlandicaText-OFL.txt",
+      "sha256": "741A51658ED022936B6C062BB68F7474B6257E27B2014E81E12DA5153A185B21"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/Gloock-OFL.txt",
+      "sha256": "835F66C44586F3222EE4D0B3C8E61FB65BBAAD459222D2C8157265B1F7C99748"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/GreatVibes-OFL.txt",
+      "sha256": "30D8752328663A764510DA4F9DCA9CF7F5A1F09E97CA32F4550A9DFEDB676CF5"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/Kurale-OFL.txt",
+      "sha256": "EAEA988150EADF6156C8B18C7FB30208A1B204A2D305A161134F3DCD44BC21AD"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/MarckScript-OFL.txt",
+      "sha256": "7FB08B4F43BD1CE0DCB7FA50A2C69676C9FDF5AA40DCF8790EFA9F5E8FDCC329"
+    },
+    {
+      "grup": "üçüncü taraf lisansları",
+      "yol": "licenses/fonts/YesevaOne-OFL.txt",
+      "sha256": "26BB71082DEE9EDE9E0E8C00CDF520DDED4FD52A4F1D5A0FEF2B29E362B0A0E5"
+    },
+    {
+      "grup": "lisans sözleşmesi (tr, en)",
+      "yol": "LISANS-SOZLESMESI.txt",
+      "sha256": "8ED3D4951901E768137BF4B121A6BF852D0E5C2E75B4637F64A74A874AA69CF2"
+    },
+    {
+      "grup": "lisans sözleşmesi (tr, en)",
+      "yol": "LICENSE-AGREEMENT.txt",
+      "sha256": "2D2373E0095B17EAC6B2138B9894CC7B76CEA186CE9E23D1283C9818988B0BF2"
+    },
+    {
+      "grup": "gizlilik politikası (tr, en)",
+      "yol": "GIZLILIK.md",
+      "sha256": "D6B8ED34D43D40EA53058FB553C4BA58327D98A12306AA19196EE71A0A22E76A"
+    },
+    {
+      "grup": "gizlilik politikası (tr, en)",
+      "yol": "PRIVACY.md",
+      "sha256": "7C159A4FF8F7CF96A06233A191D715B3D799CA25705C25362727061FD51994B3"
+    }
+  ]
+}

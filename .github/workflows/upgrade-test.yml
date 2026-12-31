@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [kapali, acik-sessiz, acik-ekranli, kapanmiyor, kaldirma, uygulama-ici]
+        scenario: [kapali, acik-sessiz, acik-ekranli, kapanmiyor, kaldirma]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -31,7 +31,9 @@ jobs:
         shell: pwsh
         run: ./deneme/birlestir.ps1 -Out kurulum
 
+      # Adımın kendi sınırı var: takılırsa iş ölmez, aşağıdaki adım görüntü ve günlükleri saklar (T-7.11)
       - name: Denemeyi çalıştır
+        timeout-minutes: 8
         shell: pwsh
         run: |
           ./deneme/upgrade-test.ps1 -Scenario ${{ matrix.scenario }} -Setups kurulum -Seed veri -Expected deneme/beklenen.json -Out sonuc

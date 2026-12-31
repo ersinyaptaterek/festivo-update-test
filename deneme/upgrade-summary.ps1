@@ -18,7 +18,8 @@ $rows += @(
 $order = @{ 'kapali' = 0; 'acik-sessiz' = 1; 'acik-ekranli' = 2; 'kapanmiyor' = 3; 'kaldirma' = 4; 'uygulama-ici' = 5; '-' = 6 }
 $cell = { param($t) "$t".Replace('|', '\|').Replace("`r", '').Replace("`n", ' ') }
 $md = [Collections.Generic.List[string]]::new()
-$md.Add('# Yükseltme denemesi: 1.0.1 → 1.1.0'); $md.Add('')
+$v = Get-Content (Join-Path $PSScriptRoot 'surumler.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$md.Add("# Yükseltme denemesi: $($v.eski) → $($v.yeni)"); $md.Add('')
 $md.Add((@($rows | Group-Object Sonuc | Sort-Object Name | ForEach-Object { "$($_.Name): $($_.Count)" }) -join ' · ')); $md.Add('')
 $md.Add('| Senaryo | Denetim | Sonuç | Ayrıntı |'); $md.Add('|---|---|---|---|')
 foreach ($g in $rows | Group-Object Senaryo | Sort-Object { $order[$_.Name] }) {

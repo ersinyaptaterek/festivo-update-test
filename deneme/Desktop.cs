@@ -121,28 +121,3 @@ public static class RegistryScan
         }
     }
 }
-
-/// <summary>İki JSON dosyasını alan alan karşılaştırır (alan sırası ve boşluk fark sayılmaz).</summary>
-public static class JsonDiff
-{
-    public static List<string> Files(string a, string b)
-    {
-        var diffs = new List<string>();
-        Compare("", JsonNode.Parse(File.ReadAllText(a)), JsonNode.Parse(File.ReadAllText(b)), diffs);
-        return diffs;
-    }
-
-    private static void Compare(string path, JsonNode a, JsonNode b, List<string> diffs)
-    {
-        if (a is JsonObject x && b is JsonObject y)
-        {
-            var keys = new SortedSet<string>();
-            foreach (var p in x) keys.Add(p.Key);
-            foreach (var p in y) keys.Add(p.Key);
-            foreach (var k in keys) Compare(path + "/" + k, x[k], y[k], diffs);
-        }
-        else if (a is JsonArray m && b is JsonArray n && m.Count == n.Count)
-            for (var i = 0; i < m.Count; i++) Compare(path + "[" + i + "]", m[i], n[i], diffs);
-        else if (!JsonNode.DeepEquals(a, b)) diffs.Add(path + ": " + (a?.ToJsonString() ?? "yok") + " → " + (b?.ToJsonString() ?? "yok"));
-    }
-}
