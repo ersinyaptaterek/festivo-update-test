@@ -1,4 +1,4 @@
-// Karşılaştırma programı (T-7.11): sürekli çizim yapan boş pencere. YeniProgram.exe [saniye] [sol]
+// Karşılaştırma programı (T-7.11): sürekli çizim yapan boş pencere. YeniProgram.exe [saniye] [sol] [yuk: kaç iş parçacığı sürekli hesap yapsın]
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -21,6 +21,8 @@ static class Program
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(args.Length > 0 ? int.Parse(args[0]) : 60) };
         t.Tick += (_, _) => w.Close();
         t.Start();
+        for (var i = args.Length > 2 ? int.Parse(args[2]) : 0; i > 0; i--)
+            new Thread(() => { double x = 1; while (true) x = Math.Sin(x) + Math.Sqrt(x * x + 1); }) { IsBackground = true }.Start();
         new Application().Run(w);
     }
 }

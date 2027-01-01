@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        no: [bos-1, bos-2, bos-3, bos-4, bos-5, bos-6, bos-7, bos-8, bos-9, bos-10, bos-11, bos-12, bos-13, bos-14, bos-15, bos-16, bos-17, bos-18, bos-19, bos-20]
+        no: [yuk-1, yuk-2, yuk-3, yuk-4, yuk-5, yuk-6, yuk-7, yuk-8, yuk-9, yuk-10, arka-1, arka-2, arka-3, arka-4, arka-5, arka-6, arka-7, arka-8, arka-9, arka-10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Kurulum dosyalarını birleştir ve özetlerini doğrula
@@ -56,7 +56,7 @@ jobs:
           New-Item -ItemType Directory -Force sonuc | Out-Null
           Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "$PWD/deneme/hang-watch.ps1", '-Out', "$PWD/sonuc", '-Context', 'izle-${{ matrix.no }}'
           $env:GH_TOKEN = ''
-          if ('${{ matrix.no }}' -like 'bos-*') { $env:KARSILASTIRMA = 'bos' }
+          $env:KARSILASTIRMA = '${{ matrix.no }}'.Split('-')[0]
           ./deneme/upgrade-test.ps1 -Scenario kaldirma -Setups kurulum -Seed veri -Expected deneme/beklenen.json -Out sonuc *>&1 | Tee-Object sonuc/cikti.txt
           exit $LASTEXITCODE
       - name: Görüntü, günlük ve sonuçları sakla

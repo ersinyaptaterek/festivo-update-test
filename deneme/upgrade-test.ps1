@@ -285,12 +285,22 @@ function Install-Old {
 # Ayar + profil + tasarım + fotoğraf: uygulamanın depolama koduyla önceden yazılmış örnek veri kopyalanır; kurulu eski sürüm açılır, veriyi okuduğu görülür,
 # panelden bir profil daha kaydedilir ve Festivo kapatılır. Karşılaştırmanın temeli eski sürümün bıraktığı hâldir.
 function New-UserData {
-    if ($env:KARSILASTIRMA -eq 'bos') {
+    if ($env:KARSILASTIRMA -eq 'arka') {
+        # Festivo arka planda: panel açılmaz, süsler kapalı; işlemci yükü düşüktür
+        if (Test-Path $data) { Remove-Item $data -Recurse -Force }
+        Copy-Item $Seed $data -Recurse
+        $s = Join-Path $data 'settings.json'
+        [IO.File]::WriteAllText($s, [IO.File]::ReadAllText($s).Replace('"decorationsVisible": true', '"decorationsVisible": false'))
+        $b = Start-Process $exe -PassThru -ArgumentList '--background'
+        Start-Sleep -Seconds 10; Save-Screen 'arka-plan'; Start-Sleep -Seconds 50
+        $b.Refresh(); Write-Host "ARKA PLAN BITTI calisiyor=$(-not $b.HasExited) islemci=$([int]$b.TotalProcessorTime.TotalSeconds) sn"; exit 0
+    }
+    if ($env:KARSILASTIRMA -eq 'yuk') {
         # Festivo kurulu ama hiç açılmaz: aynı anda boş bir WPF penceresi açılır, aynı görüntü ve öğe arama işleri yapılır
         Set-Content (Join-Path $Out 'pencere.txt') 'acik'
         # Festivo gibi: kullanıcı klasörüne konmuş, imzasız, bu makinede ilk kez çalışan program
         $own = Join-Path $env:LOCALAPPDATA 'Programs\YeniProgram'; Copy-Item yeni $own -Recurse
-        $b = Start-Process (Join-Path $own 'YeniProgram.exe') -PassThru -ArgumentList '60'
+        $b = Start-Process (Join-Path $own 'YeniProgram.exe') -PassThru -ArgumentList '60', '200', '2'
         $w = Wait-Until { [Desktop]::TopLevel() | Where-Object { $_.Pid -eq $b.Id -and $_.Text -eq 'Bos pencere' } | Select-Object -First 1 } 60 'Boş pencere açılmadı'
         Start-Sleep -Seconds 4
         Save-Screen 'bos-pencere' $w.Handle
