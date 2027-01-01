@@ -288,7 +288,9 @@ function New-UserData {
     if ($env:KARSILASTIRMA -eq 'bos') {
         # Festivo kurulu ama hiç açılmaz: aynı anda boş bir WPF penceresi açılır, aynı görüntü ve öğe arama işleri yapılır
         Set-Content (Join-Path $Out 'pencere.txt') 'acik'
-        $b = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "`"$(Join-Path $PSScriptRoot 'bos-pencere.ps1')`"", '-Seconds', '60'
+        # Festivo gibi: kullanıcı klasörüne konmuş, imzasız, bu makinede ilk kez çalışan program
+        $own = Join-Path $env:LOCALAPPDATA 'Programs\YeniProgram'; Copy-Item yeni $own -Recurse
+        $b = Start-Process (Join-Path $own 'YeniProgram.exe') -PassThru -ArgumentList '60'
         $w = Wait-Until { [Desktop]::TopLevel() | Where-Object { $_.Pid -eq $b.Id -and $_.Text -eq 'Bos pencere' } | Select-Object -First 1 } 60 'Boş pencere açılmadı'
         Start-Sleep -Seconds 4
         Save-Screen 'bos-pencere' $w.Handle

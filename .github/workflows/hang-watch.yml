@@ -8,22 +8,45 @@ on:
 
 permissions:
   contents: read
+  actions: read
   statuses: write
 
 jobs:
+  build:
+    name: Yeni program
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish yeni-program -c Release -r win-x64 --self-contained -o yeni
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: yeni-program
+          path: yeni/
+          retention-days: 7
+
   watch:
+    needs: build
     name: Kaldırma ${{ matrix.no }}
     runs-on: windows-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        no: [bos-1, bos-2, bos-3, bos-4, bos-5, bos-6, bos-7, bos-8, bos-9, bos-10, yeni-1, yeni-2, yeni-3, yeni-4, yeni-5, yeni-6, yeni-7, yeni-8, yeni-9, yeni-10]
+        no: [bos-1, bos-2, bos-3, bos-4, bos-5, bos-6, bos-7, bos-8, bos-9, bos-10, bos-11, bos-12, bos-13, bos-14, bos-15, bos-16, bos-17, bos-18, bos-19, bos-20]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Kurulum dosyalarını birleştir ve özetlerini doğrula
         shell: pwsh
         run: ./deneme/birlestir.ps1 -Out kurulum
+      - name: Yeni programı indir
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download ${{ github.run_id }} --repo ${{ github.repository }} --name yeni-program --dir yeni
       - name: Denemeyi izleyerek çalıştır
         timeout-minutes: 14
         shell: pwsh
@@ -34,7 +57,6 @@ jobs:
           Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "$PWD/deneme/hang-watch.ps1", '-Out', "$PWD/sonuc", '-Context', 'izle-${{ matrix.no }}'
           $env:GH_TOKEN = ''
           if ('${{ matrix.no }}' -like 'bos-*') { $env:KARSILASTIRMA = 'bos' }
-          if ('${{ matrix.no }}' -like 'yeni-*') { (Get-Content deneme/surumler.json -Raw).Replace('"eski": "1.4.0"', '"eski": "1.4.1"') | Set-Content deneme/surumler.json }
           ./deneme/upgrade-test.ps1 -Scenario kaldirma -Setups kurulum -Seed veri -Expected deneme/beklenen.json -Out sonuc *>&1 | Tee-Object sonuc/cikti.txt
           exit $LASTEXITCODE
       - name: Görüntü, günlük ve sonuçları sakla
