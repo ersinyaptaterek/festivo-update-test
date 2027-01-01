@@ -1,0 +1,45 @@
+# Takılma araştırması (T-7.11): kaldırma senaryosu, takıldığı biçimiyle (sistem taraması senaryonun içinde), altı ayrı makinede.
+# Yayımlamaz. Tek yazma izni commit durumu: makine donunca son ölçüm orada kalır. Yalnız deneme deposunun `kaldirma` dalında kullanılır.
+name: Takılma izleme
+
+on:
+  push:
+    branches: [kaldirma]
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  watch:
+    name: Kaldırma ${{ matrix.no }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        no: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Kurulum dosyalarını birleştir ve özetlerini doğrula
+        shell: pwsh
+        run: ./deneme/birlestir.ps1 -Out kurulum
+      - name: Denemeyi izleyerek çalıştır
+        timeout-minutes: 14
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force sonuc | Out-Null
+          Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "$PWD/deneme/hang-watch.ps1", '-Out', "$PWD/sonuc", '-Context', 'izle-${{ matrix.no }}'
+          $env:GH_TOKEN = ''
+          ./deneme/upgrade-test.ps1 -Scenario kaldirma -Setups kurulum -Seed veri -Expected deneme/beklenen.json -Out sonuc *>&1 | Tee-Object sonuc/cikti.txt
+          exit $LASTEXITCODE
+      - name: Görüntü, günlük ve sonuçları sakla
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: takilma-sonuc-${{ matrix.no }}
+          path: sonuc/
+          if-no-files-found: warn
+          retention-days: 30
