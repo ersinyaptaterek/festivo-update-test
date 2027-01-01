@@ -2,7 +2,8 @@
 .SYNOPSIS
   Takılma izleyicisi (T-7.11). Kurulum denemesi makineyi dondurunca GitHub günlüğü saklamıyor; bu betik durumu makinenin dışına,
   denenen commit'in durum satırlarına yazar. YALNIZ GitHub'ın temiz makinesinde çalışır; uygulamaya ve yayın paketine girmez.
-  Nabız 10 saniyede bir (Festivo'nun son günlük satırıyla), ölçümler 30 saniyede bir gider. Yazdıkları: süreç ve dosya ADLARI, sayılar, son denetimin adı. Klasör yolu, kullanıcı adı, komut satırı, pencere başlığı ve belirteç yazılmaz (Hide-Private).
+  GitHub depo başına saatte 1000 bildirim alır. Festivo çalışırken nabız 10, ölçüm 30 saniyede bir; öbür zamanlarda nabız dakikada bir, ölçüm üç dakikada bir gider.
+  Ağ her 10 saniyede bildirim göndermeden yoklanır: sınırın dolması ağ kopması sayılmaz. Yazdıkları: süreç ve dosya ADLARI, sayılar, son denetimin adı. Klasör yolu, kullanıcı adı, komut satırı, pencere başlığı ve belirteç yazılmaz (Hide-Private).
   Susan makinenin nedenini ayırır: (1) Windows çöküp yeniden açılırsa başlangıç görevi (-Boot) çökme kodunu ve son canlı anı bildirir;
   (2) yalnız ağ koptuysa bir dakika sonra ağ bağdaştırıcısı yeniden başlatılır ve 'donus' satırı gelir; (3) ikisi de gelmezse makine donmuştur.
   -Out: denemenin sonuç klasörü (cikti.txt: denemenin ekran çıktısı). -Once: bir ölçümü ekrana yazar, göndermez.
@@ -80,6 +81,7 @@ function Send([string]$Name, [string]$Text) {
     try { $null = Invoke-RestMethod $uri -Method Post -Headers $head -TimeoutSec 15 -Body (ConvertTo-Json @{ state = 'pending'; context = "$Context-$Name"; description = (Hide-Private $Text) }); $true } catch { $script:failed++; $false }
 }
 if ($Boot) {
+    for ($i = 0; $i -lt 60 -and -not (Send 'yeniden0' 'makine yeniden açıldı'); $i++) { Start-Sleep -Seconds 5 }
     $n = 0
     foreach ($line in Get-BootReport $state) { $n++; for ($i = 0; $i -lt 20 -and -not (Send "yeniden$n" $line); $i++) { Start-Sleep -Seconds 5 } }
     exit 0
@@ -93,16 +95,27 @@ try {
     $null = Register-ScheduledTask -TaskName 'Takilma izleme' -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -User 'SYSTEM' -RunLevel Highest -Force -ErrorAction Stop
     $null = Send 'gorev' 'yeniden açılma görevi hazır'
 } catch { $null = Send 'gorev' "yeniden açılma görevi kurulamadı: $($_.Exception.GetType().Name)" }
-$clock = [Diagnostics.Stopwatch]::StartNew(); $dumped = 0; $turn = 0; $lastOk = [Environment]::TickCount64; $reset = $false
+# Ağ var mı: istek sınırına girmeyen düz bağlantı
+function Test-Net {
+    $c = [Net.Sockets.TcpClient]::new()
+    try { $c.ConnectAsync(([uri]$env:GITHUB_API_URL).Host, 443).Wait(5000) -and $c.Connected } catch { $false } finally { $c.Dispose() }
+}
+$clock = [Diagnostics.Stopwatch]::StartNew(); $dumped = 0; $reset = $false
+$lastNet = $now = [Environment]::TickCount64; $pulseAt = $measureAt = 0
 while ($true) {
-    $ok = try { Send 'nabiz' (Get-Pulse) } catch { $null }
-    $quiet = [int](([Environment]::TickCount64 - $lastOk) / 1000)
-    if ($ok) {
-        if ($quiet -gt 45) { $null = Send 'donus' "$quiet sn bağlantı yoktu; ağ yeniden başlatıldı: $(if ($reset) { 'evet' } else { 'hayır' }) | $(Get-Step)" }
-        $lastOk = [Environment]::TickCount64; $reset = $false
+    $now = [Environment]::TickCount64
+    $busy = [bool](Get-Process Festivo -ErrorAction SilentlyContinue)
+    if (Test-Net) {
+        $quiet = [int](([Environment]::TickCount64 - $lastNet) / 1000)
+        if ($quiet -gt 45) { $null = Send 'donus' "$quiet sn ağ yoktu; ağ yeniden başlatıldı: $(if ($reset) { 'evet' } else { 'hayır' }) | $(Get-Step)" }
+        $lastNet = [Environment]::TickCount64; $reset = $false
     }
-    elseif ($quiet -gt 60 -and -not $reset) { $reset = $true; Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Restart-NetAdapter -ErrorAction SilentlyContinue }
-    if ($turn++ % 3 -eq 0) { foreach ($part in @{ adim = { Get-Step }; makine = { Get-Machine } }.GetEnumerator()) { try { $null = Send $part.Key (& $part.Value) } catch { $null = Send $part.Key "ölçülemedi: $($_.Exception.GetType().Name)" } } }
+    elseif ($now - $lastNet -gt 60000 -and -not $reset) { $reset = $true; Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Restart-NetAdapter -ErrorAction SilentlyContinue }
+    if ($busy -or $now -ge $pulseAt) { $pulseAt = $now + 60000; try { $null = Send 'nabiz' (Get-Pulse) } catch { } }
+    if ($now -ge $measureAt -or $busy -and $now -ge $measureAt - 150000) {
+        $measureAt = $now + 180000
+        foreach ($part in @{ adim = { Get-Step }; makine = { Get-Machine } }.GetEnumerator()) { try { $null = Send $part.Key (& $part.Value) } catch { $null = Send $part.Key "ölçülemedi: $($_.Exception.GetType().Name)" } }
+    }
     if ($clock.Elapsed.TotalMinutes -ge $StuckMinutes + 3 * $dumped -and $dumped -lt 3) { $dumped++; $n = 0; foreach ($w in Get-Waits) { $n++; $null = Send "dokum$dumped-$n" $w } }
     # Son canlı an saniyesi saniyesine diskte: makine yeniden açılırsa -Boot bunu bildirir
     foreach ($s in 1..10) { [IO.File]::WriteAllText("$state\tik.txt", (Get-Date).ToUniversalTime().ToString('HH:mm:ss')); Start-Sleep -Seconds 1 }
