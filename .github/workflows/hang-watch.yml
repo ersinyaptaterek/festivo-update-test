@@ -34,7 +34,7 @@ jobs:
           New-Item -ItemType Directory -Force sonuc | Out-Null
           Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "$PWD/deneme/hang-watch.ps1", '-Out', "$PWD/sonuc", '-Context', 'izle-${{ matrix.no }}'
           $env:GH_TOKEN = ''
-          if ('${{ matrix.no }}' -eq 'sinama') { Start-Sleep -Seconds 45; Restart-Computer -Force; Start-Sleep -Seconds 600 }
+          if ('${{ matrix.no }}' -eq 'sinama') { Start-Sleep -Seconds 30; Start-ScheduledTask 'Takilma izleme'; Start-Sleep -Seconds 40; Get-ScheduledTaskInfo 'Takilma izleme' | Format-List LastRunTime, LastTaskResult; Restart-Computer -Force; Start-Sleep -Seconds 600 }
           ./deneme/upgrade-test.ps1 -Scenario kaldirma -Setups kurulum -Seed veri -Expected deneme/beklenen.json -Out sonuc *>&1 | Tee-Object sonuc/cikti.txt
           exit $LASTEXITCODE
       - name: Görüntü, günlük ve sonuçları sakla
