@@ -285,6 +285,19 @@ function Install-Old {
 # Ayar + profil + tasarım + fotoğraf: uygulamanın depolama koduyla önceden yazılmış örnek veri kopyalanır; kurulu eski sürüm açılır, veriyi okuduğu görülür,
 # panelden bir profil daha kaydedilir ve Festivo kapatılır. Karşılaştırmanın temeli eski sürümün bıraktığı hâldir.
 function New-UserData {
+    if ($env:KARSILASTIRMA -eq 'bos') {
+        # Festivo kurulu ama hiç açılmaz: aynı anda boş bir WPF penceresi açılır, aynı görüntü ve öğe arama işleri yapılır
+        Set-Content (Join-Path $Out 'pencere.txt') 'acik'
+        $b = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "`"$(Join-Path $PSScriptRoot 'bos-pencere.ps1')`"", '-Seconds', '60'
+        $w = Wait-Until { [Desktop]::TopLevel() | Where-Object { $_.Pid -eq $b.Id -and $_.Text -eq 'Bos pencere' } | Select-Object -First 1 } 60 'Boş pencere açılmadı'
+        Start-Sleep -Seconds 4
+        Save-Screen 'bos-pencere' $w.Handle
+        [void](Wait-Element $w.Handle '^Dugme$' 'Button')
+        Save-Screen 'bos-pencere-2' $w.Handle
+        [void]$b.WaitForExit(90000)
+        Remove-Item (Join-Path $Out 'pencere.txt')
+        Write-Host 'BOS PENCERE BITTI'; exit 0
+    }
     if (Test-Path $data) { Remove-Item $data -Recurse -Force }
     Copy-Item $Seed $data -Recurse
     Test-That "$vOld veriyi okuyor; panelden profil kaydedildi" {

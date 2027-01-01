@@ -69,7 +69,7 @@ $clock = [Diagnostics.Stopwatch]::StartNew(); $dumped = 0; $reset = $false
 $lastNet = $now = [Environment]::TickCount64; $pulseAt = $measureAt = 0
 while ($true) {
     $now = [Environment]::TickCount64
-    $busy = [bool](Get-Process Festivo -ErrorAction SilentlyContinue)
+    $busy = [bool](Get-Process Festivo -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $Out 'pencere.txt'))
     if (Test-Net) {
         $quiet = [int](([Environment]::TickCount64 - $lastNet) / 1000)
         if ($quiet -gt 45) { $null = Send 'donus' "$quiet sn ağ yoktu; ağ yeniden başlatıldı: $(if ($reset) { 'evet' } else { 'hayır' }) | $(Get-Step)" }

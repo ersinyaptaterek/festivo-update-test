@@ -5,7 +5,7 @@
   "previewBackdrop": "",
   "firstRunCompleted": true,
   "mode": "Desktop",
-  "decorationsVisible": false,
+  "decorationsVisible": true,
   "locked": false,
   "keepVisibleWhileEditing": true,
   "festivoRightClickMenu": false,
