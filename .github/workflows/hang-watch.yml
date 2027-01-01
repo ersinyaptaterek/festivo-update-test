@@ -1,4 +1,5 @@
-# Takılma araştırması (T-7.11): kaldırma senaryosu, takıldığı biçimiyle (sistem taraması senaryonun içinde), altı ayrı makinede.
+# Takılma araştırması (T-7.11): kaldırma senaryosu, takıldığı biçimiyle (sistem taraması senaryonun içinde), 19 ayrı makinede.
+# `sinama` makinesi bilerek yeniden başlatılır: izleyicinin yeniden açılmayı bildirdiği orada kanıtlanır (o iş beklendiği gibi kalır).
 # Yayımlamaz. Tek yazma izni commit durumu: makine donunca son ölçüm orada kalır. Yalnız deneme deposunun `kaldirma` dalında kullanılır.
 name: Takılma izleme
 
@@ -18,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        no: [1, 2, 3, 4, 5, 6]
+        no: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, sinama]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Kurulum dosyalarını birleştir ve özetlerini doğrula
@@ -33,6 +34,7 @@ jobs:
           New-Item -ItemType Directory -Force sonuc | Out-Null
           Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "$PWD/deneme/hang-watch.ps1", '-Out', "$PWD/sonuc", '-Context', 'izle-${{ matrix.no }}'
           $env:GH_TOKEN = ''
+          if ('${{ matrix.no }}' -eq 'sinama') { Start-Sleep -Seconds 45; Restart-Computer -Force; Start-Sleep -Seconds 600 }
           ./deneme/upgrade-test.ps1 -Scenario kaldirma -Setups kurulum -Seed veri -Expected deneme/beklenen.json -Out sonuc *>&1 | Tee-Object sonuc/cikti.txt
           exit $LASTEXITCODE
       - name: Görüntü, günlük ve sonuçları sakla

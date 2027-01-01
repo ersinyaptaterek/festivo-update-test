@@ -1,13 +1,19 @@
 <#
 .SYNOPSIS
-  Takılma izleyicisi (T-7.11). Kurulum denemesi makineyi dondurunca GitHub günlüğü saklamıyor; bu betik durumu yarım dakikada bir makinenin dışına,
+  Takılma izleyicisi (T-7.11). Kurulum denemesi makineyi dondurunca GitHub günlüğü saklamıyor; bu betik durumu makinenin dışına,
   denenen commit'in durum satırlarına yazar. YALNIZ GitHub'ın temiz makinesinde çalışır; uygulamaya ve yayın paketine girmez.
-  Yazdıkları: süreç ve dosya ADLARI, sayılar, son denetimin adı. Klasör yolu, kullanıcı adı, komut satırı, pencere başlığı ve belirteç yazılmaz (Hide-Private).
+  Nabız 10 saniyede bir (Festivo'nun son günlük satırıyla), ölçümler 30 saniyede bir gider. Yazdıkları: süreç ve dosya ADLARI, sayılar, son denetimin adı. Klasör yolu, kullanıcı adı, komut satırı, pencere başlığı ve belirteç yazılmaz (Hide-Private).
+  Susan makinenin nedenini ayırır: (1) Windows çöküp yeniden açılırsa başlangıç görevi (-Boot) çökme kodunu ve son canlı anı bildirir;
+  (2) yalnız ağ koptuysa bir dakika sonra ağ bağdaştırıcısı yeniden başlatılır ve 'donus' satırı gelir; (3) ikisi de gelmezse makine donmuştur.
   -Out: denemenin sonuç klasörü (cikti.txt: denemenin ekran çıktısı). -Once: bir ölçümü ekrana yazar, göndermez.
 #>
-param([Parameter(Mandatory)][string]$Out, [string]$Context = 'izle', [int]$StuckMinutes = 10, [switch]$Once)
-if (-not $Once -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted')) { Write-Host 'DURDU: yalnız GitHub Actions makinesinde çalışır.'; exit 3 }
+param([string]$Out = '.', [string]$Context = 'izle', [int]$StuckMinutes = 10, [switch]$Once, [switch]$Boot)
+# -Boot yeniden açılan makinede ortam değişkenleri olmadan çalışır; bağlam dosyasını yalnız aşağıdaki denetimi geçen izleyici yazar
+$state = Join-Path $env:ProgramData 'takilma-izleme'
+if ($Boot -and -not (Test-Path (Join-Path $state 'baglam.json'))) { Write-Host 'DURDU: izleyici bu makinede çalışmamış.'; exit 3 }
+if (-not $Once -and -not $Boot -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted')) { Write-Host 'DURDU: yalnız GitHub Actions makinesinde çalışır.'; exit 3 }
 
+$script:failed = 0 # gönderilemeyen bildirim: suskunluk makineden mi, istek sınırından mı ayırt edilsin
 $watched = '^(Runner\.|hosted-compute|pwsh$|Festivo|unins|_iu|_unins)'
 # Yol → yalnız son parça; kullanıcı ve bilgisayar adı → ***; durum satırı en çok 140 karakter
 function Hide-Private([string]$Text) {
@@ -44,16 +50,60 @@ function Get-Waits {
         '{0} yanit={1} is={2} cpu={3}s {4}' -f $p.ProcessName, $p.Responding, $p.Threads.Count, [int]$p.CPU, $w
     }
 }
-if ($Once) { Hide-Private (Get-Machine); Hide-Private (Get-Step); Get-Waits | Select-Object -First 3 | ForEach-Object { Hide-Private $_ }; return }
+# Nabız: ağır ölçüm yapmaz; makinenin sustuğu anı 10 saniyeye daraltır
+function Get-Pulse {
+    $log = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Festivo\logs') -Filter 'festivo-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    "calisma $([Environment]::TickCount64 / 1000 -as [int]) sn, gitmeyen $script:failed | $(if ($log) { (Get-Content -LiteralPath $log.FullName -Tail 1 -Encoding UTF8) -replace '^\S+ (\S+) \[(\w+)\] [\w.]+: ', '$1 $2 ' } else { 'Festivo günlüğü yok' })"
+}
+# Yeniden açılma kanıtı: açılış saati, son canlı an, Windows'un çökme (1001) ve beklenmeyen kapanma (41, 6008) kayıtları
+function Get-BootReport([string]$State) {
+    $up = (Get-CimInstance Win32_OperatingSystem -Property LastBootUpTime).LastBootUpTime.ToUniversalTime()
+    "acilis $($up.ToString('HH:mm:ss')); son canli an $(Get-Content (Join-Path $State 'tik.txt') -Tail 1 -ErrorAction SilentlyContinue)"
+    foreach ($q in @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting' }, @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 41 }, @{ LogName = 'System'; ProviderName = 'EventLog'; Id = 6008 }, @{ LogName = 'System'; ProviderName = 'User32'; Id = 1074 }) {
+        $e = Get-WinEvent -FilterHashtable $q -MaxEvents 1 -ErrorAction SilentlyContinue
+        # Kayıttaki metin Windows'un dilindedir; çökme kodu ve parametreleri için yalnız alan değerleri alınır
+        if ($e) { "olay $($e.Id) $($e.TimeCreated.ToUniversalTime().ToString('HH:mm:ss')): $(($e.Properties | Select-Object -First $(if ($e.Id -eq 1074) { 1 } else { 5 }) | ForEach-Object Value) -join ' ')" }
+    }
+    $dump = Get-Newest "$env:WINDIR\Minidump"; "dokum dosyasi: $(if ($dump) { $dump.Name } elseif (Test-Path "$env:WINDIR\MEMORY.DMP") { 'MEMORY.DMP' } else { 'yok' })"
+}
+if ($Once) { Get-BootReport '.' | ForEach-Object { Hide-Private $_ }; Hide-Private (Get-Pulse); Hide-Private (Get-Machine); Hide-Private (Get-Step); Get-Waits | Select-Object -First 3 | ForEach-Object { Hide-Private $_ }; return }
 
+# Başlangıç görevi işin ortam değişkenlerini görmez; tek işlik belirteç yalnız yöneticinin okuduğu klasörde durur, makineyle birlikte silinir
+if ($Boot) {
+    $saved = Get-Content (Join-Path $state 'baglam.json') -Raw | ConvertFrom-Json
+    foreach ($n in 'GITHUB_API_URL', 'GITHUB_REPOSITORY', 'GITHUB_SHA', 'GH_TOKEN') { Set-Item "env:$n" $saved.$n }
+    $Context = $saved.Context
+}
 $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA"
 $head = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
 function Send([string]$Name, [string]$Text) {
-    try { $null = Invoke-RestMethod $uri -Method Post -Headers $head -TimeoutSec 15 -Body (ConvertTo-Json @{ state = 'pending'; context = "$Context-$Name"; description = (Hide-Private $Text) }) } catch { }
+    try { $null = Invoke-RestMethod $uri -Method Post -Headers $head -TimeoutSec 15 -Body (ConvertTo-Json @{ state = 'pending'; context = "$Context-$Name"; description = (Hide-Private $Text) }); $true } catch { $script:failed++; $false }
 }
-$clock = [Diagnostics.Stopwatch]::StartNew(); $dumped = 0
+if ($Boot) {
+    $n = 0
+    foreach ($line in Get-BootReport $state) { $n++; for ($i = 0; $i -lt 20 -and -not (Send "yeniden$n" $line); $i++) { Start-Sleep -Seconds 5 } }
+    exit 0
+}
+New-Item -ItemType Directory -Force $state | Out-Null
+icacls $state /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
+Copy-Item $PSCommandPath (Join-Path $state 'hang-watch.ps1')
+ConvertTo-Json @{ GITHUB_API_URL = $env:GITHUB_API_URL; GITHUB_REPOSITORY = $env:GITHUB_REPOSITORY; GITHUB_SHA = $env:GITHUB_SHA; GH_TOKEN = $env:GH_TOKEN; Context = $Context } | Set-Content (Join-Path $state 'baglam.json')
+try {
+    $action = New-ScheduledTaskAction -Execute (Get-Process -Id $PID).Path -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$state\hang-watch.ps1`" -Boot"
+    $null = Register-ScheduledTask -TaskName 'Takilma izleme' -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -User 'SYSTEM' -RunLevel Highest -Force -ErrorAction Stop
+    $null = Send 'gorev' 'yeniden açılma görevi hazır'
+} catch { $null = Send 'gorev' "yeniden açılma görevi kurulamadı: $($_.Exception.GetType().Name)" }
+$clock = [Diagnostics.Stopwatch]::StartNew(); $dumped = 0; $turn = 0; $lastOk = [Environment]::TickCount64; $reset = $false
 while ($true) {
-    foreach ($part in @{ adim = { Get-Step }; makine = { Get-Machine } }.GetEnumerator()) { try { Send $part.Key (& $part.Value) } catch { Send $part.Key "ölçülemedi: $($_.Exception.GetType().Name)" } }
-    if ($clock.Elapsed.TotalMinutes -ge $StuckMinutes + 3 * $dumped -and $dumped -lt 3) { $dumped++; $n = 0; foreach ($w in Get-Waits) { $n++; Send "dokum$dumped-$n" $w } }
-    Start-Sleep -Seconds 20
+    $ok = try { Send 'nabiz' (Get-Pulse) } catch { $null }
+    $quiet = [int](([Environment]::TickCount64 - $lastOk) / 1000)
+    if ($ok) {
+        if ($quiet -gt 45) { $null = Send 'donus' "$quiet sn bağlantı yoktu; ağ yeniden başlatıldı: $(if ($reset) { 'evet' } else { 'hayır' }) | $(Get-Step)" }
+        $lastOk = [Environment]::TickCount64; $reset = $false
+    }
+    elseif ($quiet -gt 60 -and -not $reset) { $reset = $true; Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Restart-NetAdapter -ErrorAction SilentlyContinue }
+    if ($turn++ % 3 -eq 0) { foreach ($part in @{ adim = { Get-Step }; makine = { Get-Machine } }.GetEnumerator()) { try { $null = Send $part.Key (& $part.Value) } catch { $null = Send $part.Key "ölçülemedi: $($_.Exception.GetType().Name)" } } }
+    if ($clock.Elapsed.TotalMinutes -ge $StuckMinutes + 3 * $dumped -and $dumped -lt 3) { $dumped++; $n = 0; foreach ($w in Get-Waits) { $n++; $null = Send "dokum$dumped-$n" $w } }
+    # Son canlı an saniyesi saniyesine diskte: makine yeniden açılırsa -Boot bunu bildirir
+    foreach ($s in 1..10) { [IO.File]::WriteAllText("$state\tik.txt", (Get-Date).ToUniversalTime().ToString('HH:mm:ss')); Start-Sleep -Seconds 1 }
 }
