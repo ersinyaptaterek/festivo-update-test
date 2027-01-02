@@ -300,7 +300,7 @@ Add-Type -Path "$box\Desktop.cs"; Add-Type -AssemblyName UIAutomationClient, UIA
 Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
 foreach ($n in 'upgrade-test.ps1', 'msix-test.ps1') { $ast = [Management.Automation.Language.Parser]::ParseFile("$box\$n", [ref]$null, [ref]$null); foreach ($f in $ast.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) { . ([scriptblock]::Create($f.Extent.Text)) } }
 $startupName = '^Windows ile başlat$'; $png = "$box\out"; $Scenario = 'oturum'
-foreach ($p in Get-Process Festivo | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId) { Stop-Festivo ([pscustomobject]@{ Process = $p }) }
+foreach ($p in Get-Process Festivo | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId) { $null = $p.Handle; Stop-Festivo ([pscustomobject]@{ Process = $p }) }
 Add-AppxPackage -Path "$box\store.msix"; Use-Package
 $s = Start-Packaged; Open-Page $s.Window 'Ayarlar'; Set-Toggle $s.Window $startupName $true; Start-Sleep 3; Save-Screen 'msix-anahtar' $s.Window
 "paket $($script:pkg.PackageFullName), anahtar $(Get-Toggle $s.Window $startupName), görev durumu $(Get-TaskState)"; Stop-Festivo $s
