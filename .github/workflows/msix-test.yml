@@ -1,0 +1,48 @@
+# MSIX denemesi (herkese açık deneme deposunda): yayımlanmış paketten, makinede doğup makineyle silinen sertifikayla.
+# Yayımlamaz, sır kullanmaz.
+name: MSIX denemesi
+
+on:
+  push:
+    branches: [msix]
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    name: MSIX ${{ matrix.scenario }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [paket, kanal, wack]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Yayımlanan paketler (özetleri yayındaki listeyle karşılaştırılır)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory paket | Out-Null
+          foreach ($v in '1.4.0', '1.4.1') {
+            $u = "https://github.com/ersinyaptaterek/festivo-releases/releases/download/v$v"
+            Invoke-WebRequest "$u/SHA256SUMS.txt" -OutFile "paket/$v.txt"
+            $sums = Get-Content "paket/$v.txt" -Raw
+            foreach ($f in @{ n = 'Festivo-Portable-x64.zip'; o = "paket/Festivo-Portable-$v.zip" }, @{ n = 'Festivo-Setup-x64.exe'; o = "paket/Festivo-Setup-$v.exe" }) {
+              Invoke-WebRequest "$u/$($f.n)" -OutFile $f.o
+              if ($sums -notmatch "(?im)^$((Get-FileHash $f.o).Hash)\s+\*?$([regex]::Escape($f.n))") { throw "$($f.n) $v özeti tutmuyor" }
+            }
+          }
+      - name: Denemeyi çalıştır
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          ./deneme/msix-test.ps1 -Scenario ${{ matrix.scenario }} -Zips paket -Extra msix -Seed veri -Setup paket/Festivo-Setup-1.4.1.exe -Out sonuc
+          exit $LASTEXITCODE
+      - name: Görüntü, günlük ve sonuçları sakla
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msix-sonuc-${{ matrix.scenario }}
+          path: sonuc/
+          retention-days: 30

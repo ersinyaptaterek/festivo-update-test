@@ -1,9 +1,0 @@
-{
-  "tr": "Festivo kurulumu yönetici olarak açıldı. Güvenliğin için bu şekilde devam etmiyor; hiçbir şey değiştirilmedi.\n\nTamam'a bas, sonra kurulum dosyasını çift tıklayarak normal şekilde aç. Festivo yönetici izni istemez.",
-  "en": "Festivo setup was opened as administrator. To keep you safe, it won't continue this way; nothing was changed.\n\nChoose OK, then open the setup file normally by double-clicking it. Festivo doesn't need administrator permission.",
-  "es": "La instalación de Festivo se abrió como administrador. Por tu seguridad, no continuará así; no se cambió nada.\n\nPulsa Aceptar y abre el archivo de instalación de forma normal, con doble clic. Festivo no necesita permisos de administrador.",
-  "de": "Das Festivo-Setup wurde als Administrator geöffnet. Zu deiner Sicherheit wird es so nicht fortgesetzt; es wurde nichts geändert.\n\nWähle „OK“ und öffne die Setup-Datei dann normal per Doppelklick. Festivo braucht keine Administratorrechte.",
-  "fr": "L'installation de Festivo a été ouverte en tant qu'administrateur. Pour votre sécurité, elle ne continue pas ainsi ; rien n'a été modifié.\n\nChoisissez OK, puis ouvrez le fichier d'installation normalement, par un double-clic. Festivo n'a pas besoin des droits d'administrateur.",
-  "pt": "A instalação do Festivo foi aberta como administrador. Para sua segurança, ela não continua assim; nada foi alterado.\n\nEscolha OK e abra o arquivo de instalação normalmente, com um clique duplo. O Festivo não precisa de permissão de administrador.",
-  "ru": "Установка Festivo открыта от имени администратора. Ради вашей безопасности она так не продолжится; ничего не изменено.\n\nНажмите «ОК», затем откройте файл установки обычным двойным щелчком. Festivo не нужны права администратора."
-}
