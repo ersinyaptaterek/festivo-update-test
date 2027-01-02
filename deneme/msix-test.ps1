@@ -6,11 +6,12 @@
     paket   kurulum, açılış, veri yeri, "Windows ile başlat", güncelleme sayfası, .festivo dosyası, yükseltme, kaldırma
     kanal   web kurulumu varken mağaza paketi: tek örnek, ayar ve profiller, çift başlangıç
     wack    Windows App Certification Kit raporu
+    oturum  ikinci kullanıcı, gerçek uzak masaüstü oturumu: oturum açılınca başlama (web ve MSIX) ve uzak oturumda kare hızı
   -Zips: Festivo-Portable-<sürüm>.zip dosyaları. -Extra: kanal ve sürüm başına bildirim, logolar ve kaynak dizini (New-MsixTrial.ps1 üretir).
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('paket', 'kanal', 'wack')][string]$Scenario,
+    [Parameter(Mandatory)][ValidateSet('paket', 'kanal', 'wack', 'oturum')][string]$Scenario,
     [Parameter(Mandatory)][string]$Zips,
     [Parameter(Mandatory)][string]$Extra,
     [Parameter(Mandatory)][string]$Seed,
@@ -229,6 +230,92 @@ try {
                 $text = "genel $($x.REPORT.OVERALL_RESULT); geçmeyen: $($bad -join ' | ')"
                 Assert ($x.REPORT.OVERALL_RESULT -eq 'PASS') $text
                 $text
+            }
+        }
+        'oturum' {
+            # Silinen makinede, makineyle birlikte yok olan kullanıcı; parola rastgele ve günlüğe yazılmaz
+            $user = 'festivodeneme'; $box = 'C:\festivo-oturum'; $userLogs = Join-Path (Split-Path $env:USERPROFILE) "$user\AppData\Local\Festivo\logs"
+            $pass = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(18)) + 'aA1!'
+            Write-Host "::add-mask::$pass"
+            New-LocalUser $user -Password (ConvertTo-SecureString $pass -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+            Add-LocalGroupMember -Group 'Users' -Member $user -ErrorAction SilentlyContinue
+            Add-LocalGroupMember -Group 'Remote Desktop Users' -Member $user
+            New-Item -ItemType Directory -Force $box, "$box\out" | Out-Null; icacls $box /grant "${user}:(OI)(CI)M" | Out-Null
+            Copy-Item (New-Package $NewVersion 'store') "$box\store.msix"; Copy-Item (Resolve-Path $Setup).Path "$box\kur.exe"; Copy-Item $Seed "$box\veri" -Recurse
+            Copy-Item (Join-Path $PSScriptRoot 'Desktop.cs') $box
+            Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' fDenyTSConnections 0
+            foreach ($k in 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE') { New-Item $k -Force | Out-Null; Set-ItemProperty $k DisablePrivacyExperience 1 }
+            New-Item 'HKCU:\Software\Microsoft\Terminal Server Client' -Force | Out-Null
+            Set-ItemProperty 'HKCU:\Software\Microsoft\Terminal Server Client' AuthenticationLevelOverride 0
+            cmdkey /generic:TERMSRV/127.0.0.2 /user:$user /pass:$pass | Out-Null
+
+            function Get-SessionId { (Get-Process explorer -IncludeUserName -ErrorAction SilentlyContinue | Where-Object UserName -like "*\$user" | Select-Object -First 1).SessionId }
+            function Get-UserFestivo { @(Get-Process Festivo -IncludeUserName -ErrorAction SilentlyContinue | Where-Object UserName -like "*\$user") }
+            function Open-Session {
+                $script:rdp = Start-Process mstsc -ArgumentList '/v:127.0.0.2 /w:1280 /h:800' -PassThru
+                $id = Wait-Until { Get-SessionId } 120 'Uzak oturum açılmadı'; Start-Sleep 10; $id
+            }
+            function Close-Session {
+                $id = Get-SessionId; if ($id) { logoff $id }; [void](Wait-Until { -not (Get-SessionId) } 60 'Oturum kapanmadı')
+                if (-not $script:rdp.HasExited) { Stop-Process -Id $script:rdp.Id -Force -ErrorAction SilentlyContinue }; Start-Sleep 5
+            }
+            # Betiği uzak oturumun içinde çalıştırır; çıktısını döndürür
+            function Invoke-InSession([string]$Name, [string]$Code) {
+                $done = "$box\out\$Name.txt"
+                [IO.File]::WriteAllText("$box\$Name.ps1", "`$ErrorActionPreference = 'Stop'; `$box = '$box'; `$r = try { & {`n$Code`n} *>&1 | Out-String } catch { 'HATA ' + `$_.Exception.Message + ' ' + `$_.InvocationInfo.ScriptLineNumber }; [IO.File]::WriteAllText('$done', `$r)", [Text.UTF8Encoding]::new($true))
+                $a = New-ScheduledTaskAction -Execute (Get-Command pwsh).Source -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $box\$Name.ps1"
+                Register-ScheduledTask "festivo-$Name" -Action $a -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive) -Force | Out-Null
+                Start-ScheduledTask "festivo-$Name"
+                [void](Wait-Until { Test-Path $done } 240 "Oturum içi adım bitmedi: $Name"); Start-Sleep 1
+                $t = (Get-Content $done -Raw -Encoding UTF8); Copy-Item $done $logs; if ($t -match '^HATA') { throw $t }; "$t".Trim()
+            }
+            $look = @'
+Add-Type -Path "$box\Desktop.cs"; Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = [Drawing.Bitmap]::new($b.Width, $b.Height); $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $i.Save("$box\out\NAME.png")
+$w = @([Desktop]::TopLevel() | Where-Object { $_.Class -like 'HwndWrapper*' -and $_.Text -eq 'Festivo' }).Count
+$k = @([Desktop]::TopLevel() | Where-Object { $_.Class -eq 'FestivoOverlayWindow' }).Count
+"uzak=$([Windows.Forms.SystemInformation]::TerminalServerSession) panel=$w katman=$k surec=$(@(Get-Process Festivo -ErrorAction SilentlyContinue | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId | ForEach-Object { if ($_.Path -like '*WindowsApps*') { 'magaza' } else { 'web' } }) -join ',')"
+'@
+            try {
+                Test-That 'Uzak masaüstü oturumu açıldı' { "oturum $(Open-Session)" }
+                $r = Invoke-InSession 'kur' @'
+$p = Start-Process "$box\kur.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=tr /TASKS="startup"' -PassThru -Wait; "kurulum $($p.ExitCode)"
+Get-Process Festivo -ErrorAction SilentlyContinue | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId | Stop-Process -Force; Start-Sleep 2
+$d = "$env:LOCALAPPDATA\Festivo"; if (Test-Path $d) { Remove-Item $d -Recurse -Force }; Copy-Item "$box\veri" $d -Recurse
+"kayıt: $((Get-Item HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).GetValue('Festivo'))"
+'@
+                Write-Host $r; Close-Session
+                Test-That 'REQ-11-05 Web kurulumu: oturum açılınca arka planda başladı' {
+                    [void](Open-Session); [void](Wait-Until { Get-UserFestivo } 180 'Festivo başlamadı'); Start-Sleep 75
+                    $t = Invoke-InSession 'bak-web' $look.Replace('NAME', 'oturum-web'); Assert ($t -match 'panel=0 katman=[1-9]\d* surec=web$') $t; $t
+                }
+                Test-That 'REQ-16-10 Uzak masaüstünde kare hızı 10''a iniyor' {
+                    $l = @(Get-ChildItem "$userLogs\festivo-*.log" | ForEach-Object { Get-Content $_ -Encoding UTF8 } | Where-Object { $_ -match 'Katman DISPLAY.*hedef' })
+                    $l | Set-Content (Join-Path $logs 'uzak-katman.txt'); Assert ($l.Count -gt 0) 'Katman satırı yok'
+                    Assert ($l[-1] -match 'hedef 10/') $l[-1]; $l[-1] -replace '^.*INF ', ''
+                }
+                # Mağaza paketi aynı kullanıcıda; başlangıç görevi Windows'un tuttuğu durumla açılır (anahtarın bunu yazdığı 'paket' senaryosunda denenir)
+                $r = Invoke-InSession 'msix' @'
+Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue; Add-AppxPackage -Path "$box\store.msix"
+$p = Get-AppxPackage | Where-Object Name -like 'Festivo.*'; $k = "HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\$($p.PackageFamilyName)\FestivoStartup"
+if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }; Set-ItemProperty $k State 2 -Type DWord; "paket $($p.PackageFullName)"
+'@
+                Write-Host $r; Close-Session
+                Test-That 'REQ-13-05 İki sürüm de başlangıçta açık: tek süreç; panel durumu' {
+                    [void](Open-Session); [void](Wait-Until { Get-UserFestivo } 180 'Festivo başlamadı'); Start-Sleep 60
+                    $t = Invoke-InSession 'bak-iki' $look.Replace('NAME', 'oturum-iki'); Assert ($t -match 'surec=(web|magaza)$') $t; $t
+                }
+                $r = Invoke-InSession 'web-kaldir' "Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name Festivo; 'web başlangıç kaydı silindi'"
+                Write-Host $r; Close-Session
+                Test-That 'REQ-11-05 MSIX: oturum açılınca arka planda başladı' {
+                    [void](Open-Session); [void](Wait-Until { Get-UserFestivo } 180 'Festivo başlamadı'); Start-Sleep 40
+                    $t = Invoke-InSession 'bak-msix' $look.Replace('NAME', 'oturum-msix'); Assert ($t -match 'panel=0 katman=[1-9]\d* surec=magaza$') $t; $t
+                }
+            }
+            finally {
+                Save-Screen 'oturum-son'; Copy-Item "$box\out\*.png" $png -ErrorAction SilentlyContinue
+                Copy-Item $userLogs (Join-Path $logs 'festivo-uzak') -Recurse -ErrorAction SilentlyContinue
+                cmdkey /delete:TERMSRV/127.0.0.2 | Out-Null
             }
         }
     }
