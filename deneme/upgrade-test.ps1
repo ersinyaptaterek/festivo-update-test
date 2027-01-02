@@ -285,15 +285,15 @@ function Install-Old {
 # Ayar + profil + tasarım + fotoğraf: uygulamanın depolama koduyla önceden yazılmış örnek veri kopyalanır; kurulu eski sürüm açılır, veriyi okuduğu görülür,
 # panelden bir profil daha kaydedilir ve Festivo kapatılır. Karşılaştırmanın temeli eski sürümün bıraktığı hâldir.
 function New-UserData {
-    if ($env:KARSILASTIRMA -eq 'arka') {
-        # Festivo arka planda: panel açılmaz, süsler kapalı; işlemci yükü düşüktür
+    if ($env:KARSILASTIRMA -eq 'panel') {
+        # Festivo'nun paneli açılır, betik pencereye hiç dokunmaz: öğe araması ve görüntü yok, süsler kapalı
         if (Test-Path $data) { Remove-Item $data -Recurse -Force }
         Copy-Item $Seed $data -Recurse
         $s = Join-Path $data 'settings.json'
         [IO.File]::WriteAllText($s, [IO.File]::ReadAllText($s).Replace('"decorationsVisible": true', '"decorationsVisible": false'))
-        $b = Start-Process $exe -PassThru -ArgumentList '--background'
-        Start-Sleep -Seconds 10; Save-Screen 'arka-plan'; Start-Sleep -Seconds 50
-        $b.Refresh(); Write-Host "ARKA PLAN BITTI calisiyor=$(-not $b.HasExited) islemci=$([int]$b.TotalProcessorTime.TotalSeconds) sn"; exit 0
+        $b = Start-Process $exe -PassThru
+        Start-Sleep -Seconds 60
+        $b.Refresh(); Write-Host "PANEL BITTI calisiyor=$(-not $b.HasExited) pencere=$($b.MainWindowHandle -ne 0) islemci=$([int]$b.TotalProcessorTime.TotalSeconds) sn"; exit 0
     }
     if ($env:KARSILASTIRMA -eq 'yuk') {
         # Festivo kurulu ama hiç açılmaz: aynı anda boş bir WPF penceresi açılır, aynı görüntü ve öğe arama işleri yapılır
@@ -312,6 +312,7 @@ function New-UserData {
     }
     if (Test-Path $data) { Remove-Item $data -Recurse -Force }
     Copy-Item $Seed $data -Recurse
+    if ($env:KARSILASTIRMA -eq 'tam') { $s = Join-Path $data 'settings.json'; [IO.File]::WriteAllText($s, [IO.File]::ReadAllText($s).Replace('"decorationsVisible": true', '"decorationsVisible": false')) }
     Test-That "$vOld veriyi okuyor; panelden profil kaydedildi" {
         $f = Start-Festivo $vOld
         Save-Screen "panel-$vOld" $f.Window
@@ -326,6 +327,7 @@ function New-UserData {
         $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | ')
         "$(@(Get-ChildItem (Join-Path $data 'profiles') -Filter *.json).Count) profil, $(@(Get-ChildItem (Join-Path $data 'ornament-photos')).Count) fotoğraf"
     }
+    if ($env:KARSILASTIRMA -eq 'tam') { Write-Host 'TAM BITTI'; exit 0 }
     if (Test-Path $baseline) { Remove-Item $baseline -Recurse -Force }
     New-Item -ItemType Directory $baseline | Out-Null
     foreach ($n in 'settings.json', 'profiles', 'ornament-photos') { Copy-Item (Join-Path $data $n) $baseline -Recurse }

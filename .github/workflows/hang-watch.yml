@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        no: [yuk-1, yuk-2, yuk-3, yuk-4, yuk-5, yuk-6, yuk-7, yuk-8, yuk-9, yuk-10, arka-1, arka-2, arka-3, arka-4, arka-5, arka-6, arka-7, arka-8, arka-9, arka-10]
+        no: [tam-1, tam-2, tam-3, tam-4, tam-5, tam-6, tam-7, tam-8, tam-9, tam-10, panel-1, panel-2, panel-3, panel-4, panel-5, panel-6, panel-7, panel-8, panel-9, panel-10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Kurulum dosyalarını birleştir ve özetlerini doğrula
