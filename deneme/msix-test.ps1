@@ -176,7 +176,33 @@ try {
         'appinstaller' {
             # Yayındaki şablonun aynısı; yalnız iki değer değişir: bekleme 24 saat değil 0, onay penceresi kapalı (denemede basacak kimse yok)
             $share = (New-Item -ItemType Directory -Force (Join-Path $work 'paylasim')).FullName
-            $null = New-SmbShare -Name festivo -Path $share -ReadAccess "$env:COMPUTERNAME\$env:USERNAME"
+            # App Installer parçalı indirme (Range) ister; makinenin kendi içindeki küçük sunucu bunu karşılar
+            [IO.File]::WriteAllText("$work\sunucu.ps1", @'
+param($Dir)
+$l = [Net.HttpListener]::new(); $l.Prefixes.Add('http://localhost:8123/'); $l.Start()
+while ($true) {
+    $c = $l.GetContext(); $q = $c.Response
+    try {
+        $f = Join-Path $Dir ([IO.Path]::GetFileName($c.Request.Url.LocalPath))
+        [IO.File]::AppendAllText("$Dir\..\sunucu.log", "$(Get-Date -Format HH:mm:ss) $($c.Request.HttpMethod) $($c.Request.Url.LocalPath) $($c.Request.Headers['Range'])" + [Environment]::NewLine)
+        if (-not (Test-Path $f -PathType Leaf)) { $q.StatusCode = 404; continue }
+        $s = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'); $from = 0L; $to = $s.Length - 1
+        if ($c.Request.Headers['Range'] -match 'bytes=(\d+)-(\d*)') {
+            $from = [long]$Matches[1]; if ($Matches[2]) { $to = [Math]::Min([long]$Matches[2], $to) }
+            $q.StatusCode = 206; $q.Headers['Content-Range'] = "bytes $from-$to/$($s.Length)"
+        }
+        $q.Headers['Accept-Ranges'] = 'bytes'; $q.ContentType = if ($f -like '*.appinstaller') { 'application/appinstaller' } else { 'application/msixbundle' }
+        $q.ContentLength64 = $to - $from + 1
+        if ($c.Request.HttpMethod -ne 'HEAD') {
+            $s.Position = $from; $left = $to - $from + 1; $b = [byte[]]::new(1MB)
+            while ($left -gt 0) { $n = $s.Read($b, 0, [int][Math]::Min($left, $b.Length)); if ($n -le 0) { break }; $q.OutputStream.Write($b, 0, $n); $left -= $n }
+        }
+    }
+    catch { [IO.File]::AppendAllText("$Dir\..\sunucu.log", "  $($_.Exception.Message)" + [Environment]::NewLine) }
+    finally { if ($s) { $s.Dispose(); $s = $null }; try { $q.Close() } catch { } }
+}
+'@)
+            $server = Start-Process pwsh -ArgumentList '-NoProfile', '-File', "$work\sunucu.ps1", $share -WindowStyle Hidden -PassThru
             function Publish-Trial([string]$Version) {
                 $in = (New-Item -ItemType Directory -Force (Join-Path $work "bundle-$Version")).FullName
                 Copy-Item (New-Package $Version 'web-msix') (Join-Path $in 'Festivo-x64.msix')
@@ -186,14 +212,14 @@ try {
                 $o = & (Find-Tool signtool.exe) sign /fd SHA256 /s My /sha1 $script:cert.Thumbprint /q $bundle 2>&1
                 if ($LASTEXITCODE -ne 0) { throw ($o | Out-String) }
                 $x = [IO.File]::ReadAllText((Resolve-Path (Join-Path $Extra 'Festivo.appinstaller')))
-                $x = $x.Replace('$APPINSTALLER_URI$', '\\localhost\festivo\Festivo.appinstaller').Replace('$BUNDLE_URI$', "\\localhost\festivo\Festivo-$Version.msixbundle").Replace('$MSIX$', "$Version.0")
+                $x = $x.Replace('$APPINSTALLER_URI$', 'http://localhost:8123/Festivo.appinstaller').Replace('$BUNDLE_URI$', "http://localhost:8123/Festivo-$Version.msixbundle").Replace('$MSIX$', "$Version.0")
                 $x = $x.Replace('HoursBetweenUpdateChecks="24" ShowPrompt="true"', 'HoursBetweenUpdateChecks="0" ShowPrompt="false"')
                 Assert ($x -notmatch '\$[A-Z_]+\$' -and $x -match 'HoursBetweenUpdateChecks="0"') 'Şablon doldurulamadı'
                 [IO.File]::WriteAllText((Join-Path $share 'Festivo.appinstaller'), $x)
             }
             Publish-Trial $OldVersion
             Test-That "REQ-15-02 .appinstaller dosyasından $OldVersion kuruldu" {
-                Add-AppxPackage -AppInstallerFile '\\localhost\festivo\Festivo.appinstaller'; Use-Package
+                Add-AppxPackage -AppInstallerFile 'http://localhost:8123/Festivo.appinstaller'; Use-Package
                 Assert ($script:pkg.Version -eq "$OldVersion.0") $script:pkg.Version
                 "$($script:pkg.PackageFullName)"
             }
@@ -201,13 +227,15 @@ try {
             New-Item -ItemType Directory -Force (Split-Path $script:virtual) | Out-Null; Copy-Item $Seed $script:virtual -Recurse
             $f = Start-Packaged; Stop-Festivo $f; $profiles = Get-ProfileCount $script:virtual
             Publish-Trial $NewVersion
+            Copy-Item "$work\sunucu.log" $logs
             Test-That "REQ-15-02 Windows $NewVersion sürümünü kendisi kurdu" {
                 $n = 0
                 while ((Get-Package).Version -ne "$NewVersion.0") {
-                    $n++; Assert ($n -le 4) "4 açılıştan sonra hâlâ $((Get-Package).Version)"
+                    $n++; Copy-Item "$work\sunucu.log" $logs -Force; Assert ($n -le 4) "4 açılıştan sonra hâlâ $((Get-Package).Version)"
                     $f = Start-Packaged; Start-Sleep 25; Stop-Festivo $f
                     $until = (Get-Date).AddSeconds(45); while ((Get-Date) -lt $until -and (Get-Package).Version -ne "$NewVersion.0") { Start-Sleep 3 }
                 }
+                Copy-Item "$work\sunucu.log" $logs -Force
                 "$n. açılış ve kapanıştan sonra $((Get-Package).Version)"
             }
             Use-Package; $f = Start-Packaged
@@ -217,7 +245,7 @@ try {
                 Assert ((Get-ProfileCount $script:virtual) -eq $profiles) "profil $profiles → $(Get-ProfileCount $script:virtual)"
                 "sürüm $($script:pkg.Version), profil $profiles"
             }
-            Stop-Festivo $f
+            Stop-Festivo $f; $server.Kill()
         }
         'kanal' {
             $msix = New-Package $NewVersion 'store'
