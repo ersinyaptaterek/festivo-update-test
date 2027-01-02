@@ -58,6 +58,9 @@ public static class Native2
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     public static IntPtr Foreground() => GetForegroundWindow();
+    [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
+    /// <summary>Windows'un bildirim durumu: 3 oyun (D3D tam ekran), 4 sunum modu, 5 sıradan.</summary>
+    public static int NotificationState() => SHQueryUserNotificationState(out var s) == 0 ? s : 0;
     public static void Restore(IntPtr h) => ShowWindow(h, 9);
     public static Box Placement(IntPtr h) { GetWindowRect(h, out var r); return r; }
     /// <summary>Katman tıklamaları arkaya geçiriyor mu (WS_EX_TRANSPARENT).</summary>

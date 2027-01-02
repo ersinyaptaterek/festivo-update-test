@@ -7,7 +7,7 @@
   Ortak işlevler upgrade-test.ps1'den alınır (yalnız işlev tanımları; betiğin kendisi çalışmaz).
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('acilis', 'fare', 'kabuk', 'gece', 'panel', 'bos-tema', 'bos-kucult', 'bos-ikisi', 'ekranlar', 'gecis', 'tamekran', 'ses', 'mica')][string]$Scenario, [Parameter(Mandatory)][string]$Setups, [Parameter(Mandatory)][string]$Seed, [Parameter(Mandatory)][string]$Out)
+param([Parameter(Mandatory)][ValidateSet('acilis', 'fare', 'kabuk', 'gece', 'panel', 'bos-tema', 'bos-kucult', 'bos-ikisi', 'ekranlar', 'gecis', 'tamekran', 'ses', 'mica', 'pil')][string]$Scenario, [Parameter(Mandatory)][string]$Setups, [Parameter(Mandatory)][string]$Seed, [Parameter(Mandatory)][string]$Out)
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { Write-Host 'DURDU: yalnız GitHub Actions makinesinde çalışır.'; exit 3 }
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -62,6 +62,13 @@ function Show-Desktop { (New-Object -ComObject Shell.Application).MinimizeAll();
 
 try {
     Test-That 'Makine' { "$((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version), ekran $($screen.Width)x$($screen.Height), iş alanı alt=$($work.Bottom)" }
+    # Windows 11 istemcisinin ilk oturumdaki gizlilik ekranı masaüstünü örter (yalnız bu silinen makinede kapatılır)
+    if (Get-Process WWAHost, CloudExperienceHost, UserOOBEBroker -ErrorAction SilentlyContinue) {
+        New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force | Out-Null; Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' DisablePrivacyExperience 1
+        Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5
+        if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 10 }
+        Save-Screen 'ilk-ekran'
+    }
     Show-Desktop
     $bare = Get-Shot $treeBox
     $setup = (Resolve-Path (Join-Path $Setups "Festivo-Setup-$vNew-x64.exe")).Path
@@ -575,7 +582,7 @@ foreach (`$w in @(620, $top, '#C81E5A'), @(820, $top, '#1E78C8'), @($($m2.X + 30
             $mode = Join-Path $env:SystemRoot 'System32\PresentationSettings.exe'
             if (Test-Path $mode) {
                 Test-That 'REQ-03-11 Windows sunum modu açılınca süsler gizleniyor, kapanınca dönüyor' {
-                    & $try 'sunum-modu' { Start-Process $mode '/start' } { Start-Process $mode '/stop'; Start-Sleep 3 } 30
+                    & $try 'sunum-modu' { Start-Process $mode '/start'; Start-Sleep 5; Assert ([Native2]::NotificationState() -eq 4) "DENENEMEDİ: Windows sunum moduna geçmedi (durum $([Native2]::NotificationState()))" } { Start-Process $mode '/stop'; Start-Sleep 3 } 30
                 }
             } else { Write-Host 'Bu Windows sürümünde sunum modu programı yok.' }
             Test-That 'Günlük temiz' { $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | '); 'hata yok' }
@@ -596,9 +603,6 @@ foreach (`$w in @(620, $top, '#C81E5A'), @(820, $top, '#1E78C8'), @($($m2.X + 30
                 (& $outs) -join ' | '
             }
             if (@(& $outs).Count -lt 2) { throw 'İki ses aygıtı yok' }
-            # Çıkışı takıp çıkarmak: Windows'un ses aygıtı kaydı kapatılıp açılır
-            $pnp = { param($id) (Get-PnpDevice -Class AudioEndpoint | Where-Object { $_.InstanceId -like "*$id" }).InstanceId }
-            $plug = { param($id, [bool]$on) $p = & $pnp $id; Assert ([bool]$p) "Aygıt bulunamadı: $id"; $r = pnputil $(if ($on) { '/enable-device' } else { '/disable-device' }) "$p"; Write-Host ($r -join ' ') }
             $playsOn = { param($id) $o = (& $outs) | Where-Object Id -eq $id; $o -and $o.Playing -and $o.Peak -gt 0.0001 }
             $silent = { -not ((& $outs) | Where-Object { $_.Playing -and $_.Peak -gt 0.0001 }) }
             Set-Data { param($s) $s.soundEnabled = $true }
@@ -609,17 +613,21 @@ foreach (`$w in @(620, $top, '#C81E5A'), @(820, $top, '#1E78C8'), @($($m2.X + 30
                 $o = & $outs; $script:one = ($o | Where-Object Default).Id; $script:other = ($o | Where-Object { -not $_.Default } | Select-Object -First 1).Id; $o -join ' | '
             }
             Test-That 'REQ-10-10 Çalan aygıt çıkarılınca ses öbür aygıta geçiyor' {
-                $sw = [Diagnostics.Stopwatch]::StartNew(); & $plug $script:one $false
+                $sw = [Diagnostics.Stopwatch]::StartNew(); [Sound]::Enable($script:one, $false)
                 [void](Wait-Until { & $playsOn $script:other } 40 "Öbür aygıta geçmedi: $((& $outs) -join ' | ')"); "$([int]$sw.Elapsed.TotalSeconds) sn içinde: $((& $outs) -join ' | ')"
             }
             Test-That 'REQ-10-10 İlk aygıt geri takılınca ses kesilmiyor, varsayılan neresiyse orada çalıyor' {
-                & $plug $script:one $true; [void](Wait-Until { @(& $outs).Count -ge 2 } 30 'Aygıt dönmedi'); Start-Sleep 3
+                [Sound]::Enable($script:one, $true); [void](Wait-Until { @(& $outs).Count -ge 2 } 30 'Aygıt dönmedi'); Start-Sleep 3
                 [void](Wait-Until { & $playsOn ((& $outs) | Where-Object Default).Id } 40 "Varsayılan aygıtta ses yok: $((& $outs) -join ' | ')"); (& $outs) -join ' | '
             }
-            Test-That 'REQ-10-10 Hiç aygıt kalmayınca Festivo sürüyor, aygıt takılınca ses kendiliğinden dönüyor' {
-                foreach ($id in @(& $outs).Id) { & $plug $id $false }
+            Test-That 'REQ-10-10 Kullanıcı başka aygıt seçince (hoparlör → kulaklık → hoparlör) ses onunla gidiyor' {
+                $steps = foreach ($id in $script:other, $script:one, $script:other, $script:one) { [Sound]::Select($id); [void](Wait-Until { & $playsOn $id } 30 "Ses seçilen aygıta geçmedi: $((& $outs) -join ' | ')"); ((& $outs) | Where-Object Id -eq $id).Name }; $steps -join ' → '
+            }
+            Test-That 'REQ-10-10 Ses kartı sökülünce (hiç aygıt yok) Festivo sürüyor, takılınca ses kendiliğinden dönüyor' {
+                $cards = @((Get-PnpDevice -Class MEDIA -PresentOnly | Where-Object FriendlyName -match 'VB-Audio').InstanceId); foreach ($c in $cards) { Write-Host (pnputil /disable-device "$c" | Out-String) }
                 [void](Wait-Until { @(& $outs).Count -eq 0 } 30 'Aygıtlar çıkmadı'); Start-Sleep 12; Assert (-not $f.Process.HasExited) 'Festivo kapandı'; Assert (Test-TreeShown $bare) 'Süsler kayboldu'
-                & $plug $script:one $true; [void](Wait-Until { & $playsOn $script:one } 40 "Ses dönmedi: $((& $outs) -join ' | ')"); "aygıtsız 12 sn: süsler yerinde; sonra $((& $outs) -join ' | ')"
+                foreach ($c in $cards) { Write-Host (pnputil /enable-device "$c" | Out-String) }
+                [void](Wait-Until { $d = (& $outs) | Where-Object Default; $d -and (& $playsOn $d.Id) } 60 "Ses dönmedi: $((& $outs) -join ' | ')"); $script:one = ((& $outs) | Where-Object Default).Id; "aygıtsız 12 sn: süsler yerinde; sonra $((& $outs) -join ' | ')"
             }
             Test-That 'REQ-10-10 Süsler gizlenince (Ctrl+Alt+H) ses susuyor, gösterilince dönüyor' {
                 [Native2]::Chord(@(0x11, 0x12), 0x48); [void](Wait-Until { -not (Get-Overlay) } 20 'Gizlenmedi'); [void](Wait-Until { & $silent } 20 'Ses susmadı'); Start-Sleep 3; Assert (& $silent) 'Ses yeniden başladı'
@@ -638,6 +646,40 @@ foreach (`$w in @(620, $top, '#C81E5A'), @(820, $top, '#1E78C8'), @($($m2.X + 30
             Test-That 'Günlükte beklenmeyen hata yok' { $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | '); 'hata yok' }
             Stop-Festivo $f
         }
+        'pil' {
+            # Microsoft'un örnek sanal pili (Windows-driver-samples/simbatt, MS-PL); iş akışı kaynağından derler. Windows için gerçek pilden farkı yoktur.
+            Add-Type -Path (Join-Path $PSScriptRoot 'Screens.cs') -ReferencedAssemblies 'System.Runtime.InteropServices', 'System.Collections', 'Microsoft.Win32.Primitives', 'System.Text.Encoding.Extensions', 'System.Memory'
+            Add-Type -Path (Join-Path $PSScriptRoot 'Battery.cs') -ReferencedAssemblies 'System.Runtime.InteropServices', 'Microsoft.Win32.Primitives'
+            Write-Host (powercfg /a | Out-String)
+            Test-That 'Sanal pil takıldı' {
+                $drv = (Resolve-Path 'pil').Path; $cert = (Get-AuthenticodeSignature (Join-Path $drv 'simbatt.sys')).SignerCertificate; Assert ([bool]$cert) 'Sürücü imzasız'
+                foreach ($n in 'Root', 'TrustedPublisher') { $store = [Security.Cryptography.X509Certificates.X509Store]::new($n, 'LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close() }
+                [Screens]::InstallRootDevice((Join-Path $drv 'simbatt.inf'), '{6B34C467-CE1F-4c0d-A3E4-F98A5718A9D6}\SimBatt', '72631e54-78a4-11d0-bcf7-00aa00b7b32a', 'Battery')
+                try { [void](Wait-Until { [Battery]::Present() } 40 'Windows pili görmedi') } catch { Get-PnpDevice -Class Battery | Format-List | Out-String | Write-Host; throw }
+                [Battery]::Set($true, 80); [void](Wait-Until { [Battery]::State() -match '^prizde' } 30 "Prizde görünmüyor: $([Battery]::State())"); [Battery]::State()
+            }
+            if (-not [Battery]::Present()) { throw 'Sanal pil yok' }
+            # Hareket: 1,5 sn arayla iki görüntüde değişen piksel
+            $area = [Drawing.Rectangle]::new(0, 0, $screen.Width, $work.Bottom - 40)
+            $moving = { $a = Get-Shot $area; Start-Sleep -Milliseconds 1500; $b = Get-Shot $area; [int]([Native2]::Changed($a, $b))[0] }
+            $plugged = { param([bool]$on) [Battery]::Set($on, 75); $want = if ($on) { '^prizde' } else { '^pilde' }; [void](Wait-Until { [Battery]::State() -match $want } 40 "Windows durumu değişmedi: $([Battery]::State())") }
+            Set-Data { param($s) $s.pauseOnBattery = $true; $s.scene.snow.enabled = $true }
+            $f = Start-Festivo $vNew; Hide-Panel $f; Show-Desktop; Wait-Tree $bare $true 30 'Ağaç görünmüyor'; Start-Sleep 5
+            Test-That 'REQ-11-07 Prizden pile geçince canlandırma duruyor, süsler yerinde; prize dönünce sürüyor (iki tur)' {
+                $steps = foreach ($i in 1, 2) {
+                    $x = & $moving; Assert ($x -gt 200) "Prizde hareket yok ($x)"
+                    & $plugged $false; [void](Wait-Until { (& $moving) -eq 0 } 30 'Pilde durmadı'); Assert (Test-TreeShown $bare) 'Süsler kayboldu'; if ($i -eq 1) { Save-Screen 'pilde' }
+                    & $plugged $true; $y = Wait-Until { $n = & $moving; if ($n -gt 200) { $n } } 30 'Prizde yeniden başlamadı'; "prizde $x → pilde 0 → prizde $y değişen piksel"
+                }; $steps -join '; '
+            }
+            Stop-Festivo $f
+            Set-Data { param($s) $s.pauseOnBattery = $false; $s.scene.snow.enabled = $true }
+            & $plugged $false
+            $f = Start-Festivo $vNew; Hide-Panel $f; Show-Desktop; Wait-Tree $bare $true 30 'Ağaç görünmüyor'; Start-Sleep 5
+            Test-That 'REQ-11-07 "Pille çalışırken duraklat" kapalıyken pilde de canlandırma sürüyor' { $x = & $moving; Assert ($x -gt 200) "Hareket yok ($x)"; "$([Battery]::State()); $x değişen piksel" }
+            Test-That 'Günlük temiz' { $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | '); 'hata yok' }
+            Stop-Festivo $f
+        }
         'mica' {
             # Mica, pencerenin altındaki duvar kâğıdının rengini taşır: kırmızı ve mavi duvar kâğıdında menünün rengi değişmeli
             Add-Type -Path (Join-Path $PSScriptRoot 'Sound.cs')
@@ -647,12 +689,12 @@ foreach (`$w in @(620, $top, '#C81E5A'), @(820, $top, '#1E78C8'), @($($m2.X + 30
                 $seen = @{}
                 foreach ($on in $true, $false) {
                     Set-Data { param($s) $s.mica = $on; $s.theme = $theme; $s.decorationsVisible = $false }
-                    $f = Start-Festivo $vNew
+                    $f = Start-Festivo $vNew; [Native2]::Place($f.Window, 0, 0, 1000, 700)
                     foreach ($c in 'Red', 'Blue') {
                         & $paper $c ([Drawing.Color]::FromName($c)); [Desktop]::Front($f.Window); [Native2]::Move(5, 5); Start-Sleep 3
                         $r1 = [Native2]::Placement($f.Window)
                         # Menünün altındaki boşluk ile sol kenar şeridi: simge ve yazı içermez
-                        $seen["$on-$c"] = [Native2]::Mean((Get-Shot ([Drawing.Rectangle]::new($r1.Left + 12, $r1.Top + 90, 6, $r1.Bottom - $r1.Top - 200))))
+                        $seen["$on-$c"] = [Native2]::Mean((Get-Shot ([Drawing.Rectangle]::new($r1.Left + 4, $r1.Top + 120, 5, 400))))
                         Save-Screen "mica-$theme-$(if ($on) { 'acik' } else { 'kapali' })-$c"; Save-Screen "mica-pencere-$theme-$(if ($on) { 'acik' } else { 'kapali' })-$c" $f.Window
                     }
                     Stop-Festivo $f

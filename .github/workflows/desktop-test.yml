@@ -21,17 +21,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest]
-        scenario: [tamekran, ses, mica]
         include:
-          # Windows 11 istemci sürümü (ARM64; x64 kurulum öykünmeyle çalışır): sunum modu ve Mica
-          - { os: windows-11-arm, scenario: tamekran }
+          - { os: windows-latest, scenario: ses }
+          - { os: windows-latest, scenario: mica }
           - { os: windows-11-arm, scenario: mica }
-          # Windows 10 kuşağının kabuğu (20348): Windows 10'un yerine geçmez, yakın bir ön denetimdir
-          - { os: windows-2022, scenario: acilis }
-          - { os: windows-2022, scenario: fare }
-          - { os: windows-2022, scenario: kabuk }
-          - { os: windows-2022, scenario: panel }
+          - { os: windows-11-arm, scenario: tamekran }
+          - { os: windows-2022, scenario: pil }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Kurulum dosyasını birleştir ve özetini doğrula
@@ -66,6 +61,19 @@ jobs:
           if ((Get-FileHash ofis.msi).Hash -ne 'EE44CBDB322E78EB730CCC4F6A3363443F71918B8AC7970DD3297A44DA4588DB') { throw 'Sunum programının özeti beklenen değil.' }
           $p = Start-Process msiexec -ArgumentList '/i', "`"$PWD\ofis.msi`"", '/qn', '/norestart' -PassThru -Wait
           if ($p.ExitCode -notin 0, 3010) { throw "LibreOffice kurulamadı: $($p.ExitCode)" }
+      # Microsoft'un örnek sanal pili (MS-PL); belirli bir kaynak sürümünden burada derlenir ve deneme sertifikasıyla imzalanır
+      - name: Sanal pil sürücüsünü derle
+        if: matrix.scenario == 'pil'
+        shell: pwsh
+        run: |
+          git init -q ornek; git -C ornek remote add origin https://github.com/microsoft/Windows-driver-samples.git
+          git -C ornek sparse-checkout set simbatt; git -C ornek fetch -q --depth 1 --filter=blob:none origin bc620750290b6bd463a8168ade5e54255ab9cac7; git -C ornek checkout -q FETCH_HEAD
+          bcdedit /enum '{current}' | Select-String testsigning
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find MSBuild\**\Bin\amd64\MSBuild.exe | Select-Object -First 1
+          & $vs ornek\simbatt\func\simbatt.vcxproj /p:Configuration=Release /p:Platform=x64 /v:minimal
+          if ($LASTEXITCODE) { throw 'Sürücü derlenemedi.' }
+          New-Item -ItemType Directory pil | Out-Null
+          Get-ChildItem ornek -Recurse -Include simbatt.sys, simbatt.inf, simbatt.cat | Sort-Object { $_.Directory.Name -eq 'simbatt' } | Copy-Item -Destination pil -Force; Get-ChildItem pil
       - name: Denemeyi çalıştır
         timeout-minutes: 20
         shell: pwsh

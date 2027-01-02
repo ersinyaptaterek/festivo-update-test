@@ -46,6 +46,19 @@ public static class Sound
     [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMeter { [PreserveSig] int GetPeakValue(out float peak); }
 
+    [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] private class Policy { }
+    [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPolicy
+    {
+        [PreserveSig] int N1(); [PreserveSig] int N2(); [PreserveSig] int N3(); [PreserveSig] int N4(); [PreserveSig] int N5(); [PreserveSig] int N6(); [PreserveSig] int N7(); [PreserveSig] int N8(); [PreserveSig] int N9(); [PreserveSig] int N10();
+        [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
+        [PreserveSig] int SetEndpointVisibility([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.Bool)] bool visible);
+    }
+    /// <summary>Windows ses ayarlarındaki "varsayılan yap" (üç rol).</summary>
+    public static void Select(string id) { var p = (IPolicy)new Policy(); for (var role = 0; role < 3; role++) Marshal.ThrowExceptionForHR(p.SetDefaultEndpoint(id, role)); }
+    /// <summary>Windows ses ayarlarındaki "devre dışı bırak / etkinleştir".</summary>
+    public static void Enable(string id, bool on) => Marshal.ThrowExceptionForHR(((IPolicy)new Policy()).SetEndpointVisibility(id, on));
+
     /// <summary>Takılı (etkin) çıkış aygıtları ve verilen programın o aygıttaki durumu.</summary>
     public static Output[] Outputs(int pid)
     {
