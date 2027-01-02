@@ -62,13 +62,13 @@ public static class Screens
     }
 
     /// <summary>devcon install karşılığı: köke bağlı aygıt oluşturur ve sürücüsünü kurar.</summary>
-    public static void InstallRootDevice(string inf, string hardwareId)
+    public static void InstallRootDevice(string inf, string hardwareId, string deviceClass = "4d36e968-e325-11ce-bfc1-08002be10318", string className = "Display")
     {
-        var display = new Guid("4d36e968-e325-11ce-bfc1-08002be10318");
+        var display = new Guid(deviceClass);
         var set = SetupDiCreateDeviceInfoList(ref display, IntPtr.Zero);
         if (set == (IntPtr)(-1)) throw new Win32Exception();
         var d = new DevInfo { Size = Marshal.SizeOf<DevInfo>() };
-        if (!SetupDiCreateDeviceInfoW(set, "Display", ref display, null, IntPtr.Zero, 1, ref d)) throw new Win32Exception();
+        if (!SetupDiCreateDeviceInfoW(set, className, ref display, null, IntPtr.Zero, 1, ref d)) throw new Win32Exception();
         var id = Encoding.Unicode.GetBytes(hardwareId + "\0\0");
         if (!SetupDiSetDeviceRegistryPropertyW(set, ref d, 1, id, id.Length)) throw new Win32Exception();
         if (!SetupDiCallClassInstaller(0x19, set, ref d)) throw new Win32Exception();
@@ -109,4 +109,25 @@ public static class Screens
         }
         return "ekran bulunamadı";
     }
+}
+
+/// <summary>Ekranı kapatıp açar ve Windows'un ekran durumu bildirimini Festivo'dan bağımsız dinler.</summary>
+public static class DisplayPower
+{
+    private delegate uint Callback(IntPtr context, uint type, IntPtr setting);
+    [StructLayout(LayoutKind.Sequential)] private struct Recipient { public IntPtr Callback, Context; }
+    [DllImport("powrprof.dll")] private static extern uint PowerSettingRegisterNotification(ref Guid id, uint flags, ref Recipient r, out IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr r);
+    private static Callback s_callback;
+
+    /// <summary>0 kapalı, 1 açık, 2 kısık; -1: Windows henüz bildirmedi.</summary>
+    public static volatile int State = -1;
+
+    public static void Watch()
+    {
+        s_callback = (_, type, setting) => { if (type == 0x8013 && setting != IntPtr.Zero) State = Marshal.ReadInt32(setting, 20); return 0; };
+        var id = new Guid("6fe69556-704a-47a0-8f24-c28d936fda47"); var r = new Recipient { Callback = Marshal.GetFunctionPointerForDelegate(s_callback) };
+        if (PowerSettingRegisterNotification(ref id, 2, ref r, out _) != 0) throw new InvalidOperationException("Ekran durumu dinlenemedi");
+    }
+    public static void Turn(bool on) => SendMessageTimeoutW((IntPtr)0xFFFF, 0x112, (IntPtr)0xF170, (IntPtr)(on ? -1 : 2), 2, 2000, out _);
 }

@@ -7,7 +7,7 @@
   Ortak işlevler upgrade-test.ps1'den alınır (yalnız işlev tanımları; betiğin kendisi çalışmaz).
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('acilis', 'fare', 'kabuk', 'gece', 'panel', 'bos-tema', 'bos-kucult', 'bos-ikisi', 'ekranlar')][string]$Scenario, [Parameter(Mandatory)][string]$Setups, [Parameter(Mandatory)][string]$Seed, [Parameter(Mandatory)][string]$Out)
+param([Parameter(Mandatory)][ValidateSet('acilis', 'fare', 'kabuk', 'gece', 'panel', 'bos-tema', 'bos-kucult', 'bos-ikisi', 'ekranlar', 'gecis', 'tamekran', 'ses', 'mica')][string]$Scenario, [Parameter(Mandatory)][string]$Setups, [Parameter(Mandatory)][string]$Seed, [Parameter(Mandatory)][string]$Out)
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { Write-Host 'DURDU: yalnız GitHub Actions makinesinde çalışır.'; exit 3 }
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -47,6 +47,10 @@ function Get-Overlay { [Desktop]::TopLevel() | Where-Object { $_.Class -eq 'Fest
 function Hide-Panel($F) { [Native2]::Post($F.Window, 0x0010); Start-Sleep -Seconds 2 }   # WM_CLOSE: panel gizlenir, uygulama sürer
 function Get-Shot([Drawing.Rectangle]$R) {
     $b = [Drawing.Bitmap]::new($R.Width, $R.Height); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($R.Location, [Drawing.Point]::Empty, $R.Size); $g.Dispose(); $b
+}
+# Ekranın görünmeyen yerindeki düğmeyi de bulur (kaydırılan sayfa)
+function Find-Button([IntPtr]$Window, [string]$Name) {
+    Wait-Until { [Windows.Automation.AutomationElement]::FromHandle($Window).FindAll('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)) | Where-Object { $_.Current.Name -match $Name } | Select-Object -First 1 } 20 "Düğme yok: $Name"
 }
 function Get-Diff($A, $B) { [Native2]::Different($A, $B) }
 $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $work = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
@@ -334,7 +338,7 @@ try {
                 Stop-Leftover
             }
         }
-        'ekranlar' {
+        { $_ -in 'ekranlar', 'gecis' } {
             # İkinci ekran sanaldır (Virtual-Display-Driver); Windows ve Festivo için gerçek bir ekrandan farkı yoktur. Sürücüyü iş akışı indirir ve özetini doğrular.
             Add-Type -Path (Join-Path $PSScriptRoot 'Screens.cs') -ReferencedAssemblies 'System.Runtime.InteropServices', 'System.Collections', 'Microsoft.Win32.Primitives', 'System.Text.Encoding.Extensions', 'System.Memory'
             [Screens]::RealPixels()
@@ -373,6 +377,8 @@ try {
                 @{ name = '1440p-yuzde125'; x = 1024; y = 0; w = 2560; h = 1440; turn = 0; scale = 125 },
                 @{ name = '4k-yuzde150'; x = 1024; y = 0; w = 3840; h = 2160; turn = 0; scale = 150 },
                 @{ name = '4k-yuzde200'; x = 1024; y = 0; w = 3840; h = 2160; turn = 0; scale = 200 }
+        }
+        'ekranlar' {
             # Süssüz görüntüler
             $empty = @{}
             foreach ($a in $places) { Test-That "Windows yerleşimi: $($a.name)" { & $arrange $a; Show-Desktop; $m = & $second; $empty[$a.name] = Get-Shot (& $box $m); "$m" } }
@@ -455,6 +461,208 @@ try {
             }
             Test-That 'Günlük temiz' { $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | '); 'hata yok' }
             Stop-Festivo $f
+        }
+        'gecis' {
+            # Ana ekran 1920x1080 %100, yanında 4K %200: kızak geçişi, damlalık, ekran kapanması
+            [void][Desktop]::SetResolution(1920, 1080); Start-Sleep 3
+            Test-That 'Windows yerleşimi: ana ekran %100 + 4K %200' { & $arrange @{ x = 1920; y = 0; w = 3840; h = 2160; turn = 0; scale = 200 }; [Screens]::All() -join ' | ' }
+            $m1 = & $first; $m2 = & $second
+            $sky1 = [Drawing.Rectangle]::new($m1.X, $m1.Y, $m1.W, [int]($m1.H * 0.55)); $sky2 = [Drawing.Rectangle]::new($m2.X, $m2.Y, $m2.W, [int]($m2.H * 0.55))
+
+            # Sahnede yalnız kızak var: gökyüzünde değişen tek şey odur
+            $sleigh = New-Decor 'flying-sleigh' 0.5 0.3 130; $sleigh.intervalSec = 3600; $sleigh.flight = [ordered]@{ speed = 1; crossScreens = $true }
+            Set-Data { param($s) $s.monitorScope = 'all'; $s.scene.objects = @($sleigh); $s.scene.treesEnabled = $false; $s.scene.lightsEnabled = $false; $s.scene.decorsEnabled = $true; $s.scene.snow.enabled = $false }
+            $f = Start-Festivo $vNew; Hide-Panel $f; Show-Desktop; Start-Sleep 40   # açılıştaki ilk geçiş bitsin
+            Test-That 'REQ-06-06 Kızak bir ekrandan çıkıp ötekine giriyor' {
+                [void](& $cover ([Screens]::All()) 30); $b1 = Get-Shot $sky1; $b2 = Get-Shot $sky2
+                [void](Start-Process $exe -PassThru); Start-Sleep 4; Open-Page $f.Window 'Noel Baba'
+                (Find-Button $f.Window '^Şimdi uçsun$').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); [Native2]::Post($f.Window, 0x0010)
+                $clock = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Milliseconds 1200; $path = @(); $shot = $false
+                while ($clock.Elapsed.TotalSeconds -lt 45) {
+                    $p1 = Get-Shot $sky1; $p2 = Get-Shot $sky2; $c1 = [Native2]::Changed($b1, $p1); $c2 = [Native2]::Changed($b2, $p2); $p1.Dispose(); $p2.Dispose()
+                    $path += [pscustomobject]@{ T = $clock.Elapsed.TotalSeconds; N1 = $c1[0]; X1 = $c1[1]; N2 = $c2[0] / 4; X2 = $c2[1] }   # %200'de aynı kızak dört kat piksel kaplar
+                    if (-not $shot -and $c1[0] -gt 300 -and $c2[0] -gt 1200) { Save-Screen 'kizak-iki-ekranda'; $shot = $true }
+                }
+                $path | ForEach-Object { '{0:0.0} sn: ana {1:0} piksel x={2:0}, ikinci {3:0} piksel x={4:0}' -f $_.T, $_.N1, $_.X1, $_.N2, $_.X2 } | Set-Content (Join-Path $logs 'kizak-yolu.txt') -Encoding utf8
+                $on1 = @($path | Where-Object N1 -gt 300); $on2 = @($path | Where-Object N2 -gt 300); $both = @($path | Where-Object { $_.N1 -gt 300 -and $_.N2 -gt 300 })
+                Assert ($on1.Count -ge 3 -and $on2.Count -ge 3) "Ana ekranda $($on1.Count), ikincide $($on2.Count) ölçümde göründü"
+                Assert ($both.Count -ge 1) 'İki ekranda birden hiç görünmedi: geçiş kesintili'
+                Assert ($on1[0].T -lt $on2[0].T -and $on1[-1].T -lt $on2[-1].T) 'Önce ana, sonra ikinci ekranda değil'
+                Assert ($on1[-1].X1 -gt $on1[0].X1 + 400 -and $on2[-1].X2 -gt $on2[0].X2 + 800) 'Soldan sağa ilerlemedi'
+                Assert ($path[-1].N1 -lt 300 -and $path[-1].N2 -lt 300) 'Geçiş bitmedi'
+                'ana ekranda {0:0.0}-{1:0.0} sn, ikincide {2:0.0}-{3:0.0} sn, ikisinde birden {4} ölçüm' -f $on1[0].T, $on1[-1].T, $on2[0].T, $on2[-1].T, $both.Count
+            }
+            Stop-Festivo $f
+
+            # Damlalığın okuyacağı düz renkli pencereler: ayrı süreç, her ekranda yan yana iki renk
+            $top = $m1.Y + $m1.H - 330   # makinenin ana ekranı 1024x768 de olabilir; görev çubuğunun üstünde kalır, sağda renk kartını örtmez
+            $paint = Join-Path $env:TEMP 'renkler.ps1'
+            [IO.File]::WriteAllText($paint, @"
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Path '$PSScriptRoot\Screens.cs' -ReferencedAssemblies 'System.Runtime.InteropServices', 'System.Collections', 'Microsoft.Win32.Primitives', 'System.Text.Encoding.Extensions', 'System.Memory'
+[Screens]::RealPixels()
+foreach (`$w in @(620, $top, '#C81E5A'), @(820, $top, '#1E78C8'), @($($m2.X + 3000), 1500, '#2FA84F'), @($($m2.X + 3200), 1500, '#E0A010')) {
+    `$f = [Windows.Forms.Form]@{ FormBorderStyle = 'None'; StartPosition = 'Manual'; TopMost = `$true; ShowInTaskbar = `$false; AutoScaleMode = 'None'; BackColor = [Drawing.ColorTranslator]::FromHtml(`$w[2]) }
+    `$f.Show(); `$f.Bounds = [Drawing.Rectangle]::new(`$w[0], `$w[1], 200, 200)
+}
+[Windows.Forms.Application]::Run()
+"@, [Text.UTF8Encoding]::new($true))
+            Set-Data { param($s) $s.monitorScope = 'primary'; $s.decorationsVisible = $false }
+            $colors = Start-Process pwsh -ArgumentList '-NoProfile', '-STA', '-File', "`"$paint`"" -WindowStyle Hidden -PassThru
+            $at = { param($x, $y) $b = Get-Shot ([Drawing.Rectangle]::new($x, $y, 1, 1)); $c = $b.GetPixel(0, 0); '#{0:X2}{1:X2}{2:X2}' -f $c.R, $c.G, $c.B }
+            $spots = [ordered]@{ '#C81E5A' = @(720, ($top + 100)); '#1E78C8' = @(920, ($top + 100)); '#2FA84F' = @(($m2.X + 3100), 1600); '#E0A010' = @(($m2.X + 3300), 1600) }
+            Test-That 'Renkli pencereler yerinde' { foreach ($k in $spots.Keys) { [void](Wait-Until { (& $at $spots[$k][0] $spots[$k][1]) -eq $k } 30 "$k yerinde değil") }; $spots.Keys -join ' ' }
+            # Panel tek ekranda durmalı ve o ekranın ölçeğini almalı; iki ekrana taşarsa deneme ölçeği sınamaz
+            $put = { param($m, $x, $y, $w, $h, $dpi) [Native2]::Place($f.Window, $m.X + $x, $m.Y + $y); Start-Sleep 2; [Native2]::Place($f.Window, $m.X + $x, $m.Y + $y, $w, $h); Start-Sleep 3
+                $r = [Desktop+Rect]::new(); [void][Desktop]::GetWindowRect($f.Window, [ref]$r); $d = [Native2]::GetDpiForWindow($f.Window); $t = "panel $($r.Left),$($r.Top)-$($r.Right),$($r.Bottom), $d DPI"
+                Assert ($d -eq $dpi -and $r.Left -ge $m.X -and $r.Right -le $m.X + $m.W -and $r.Top -ge $m.Y -and $r.Bottom -le $m.Y + $m.H) $t; $t }
+            $f = Start-Festivo $vNew; Test-That 'Panel tümüyle ana ekranda, %100' { & $put $m1 0 0 1000 700 96 }; Open-Page $f.Window 'LED Stüdyosu'
+            (Find-Button $f.Window '^Renk seç$').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2
+            $codes = { @([Windows.Automation.AutomationElement]::FromHandle($f.Window).FindAll('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)) | ForEach-Object { $v = $null; if ($_.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$v)) { $v.Current.Value.Trim().ToUpperInvariant() } }) }
+            $drag = { param($hex)
+                Assert ((& $codes) -notcontains $hex) "$hex denemeden önce de seçili"
+                [Desktop]::Front($f.Window); Start-Sleep 1; $r = (Find-Button $f.Window '^Ekrandan al$').Current.BoundingRectangle
+                [Native2]::Drag([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2), $spots[$hex][0], $spots[$hex][1])
+                [void](Wait-Until { (& $codes) -contains $hex } 8 "$hex okunmadı; kutular: $((& $codes) -join ' ')"); $hex
+            }
+            Test-That 'REQ-05-19 Damlalık: panel ana ekranda (%100), renk ana ekranda' { & $drag '#C81E5A'; Save-Screen 'damlalik-ana' }
+            Test-That 'REQ-05-19 Damlalık: panel ana ekranda (%100), renk ikinci ekranda (%200)' { & $drag '#2FA84F' }
+            Test-That 'REQ-05-19 Damlalık klavyeyle: Shift + sağ ok komşu renge geçer, Enter alır' {
+                [Desktop]::Front($f.Window); Start-Sleep 1; (Find-Button $f.Window '^Ekrandan al$').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1
+                [Native2]::Move(815, $top + 100); Start-Sleep -Milliseconds 300; [Native2]::Chord(@(0x10), 0x27); Start-Sleep -Milliseconds 300; [Native2]::Chord(@(), 0x0D)
+                [void](Wait-Until { (& $codes) -contains '#1E78C8' } 8 "Okunmadı; kutular: $((& $codes) -join ' ')"); '#1E78C8'
+            }
+            Test-That 'Panel tümüyle ikinci ekranda, %200' { & $put $m2 300 40 2000 1400 192; Save-Screen 'damlalik-panel-ikincide' }
+            Test-That 'REQ-05-19 Damlalık: panel ikinci ekranda (%200), renk ikinci ekranda' { & $drag '#E0A010' }
+            Test-That 'REQ-05-19 Damlalık: panel ikinci ekranda (%200), renk ana ekranda (%100)' { & $drag '#C81E5A' }
+            Stop-Festivo $f; $colors.Kill()
+
+            # Ekran kapanması: Windows'un kendi bildirimi bağımsız olarak da dinlenir; sanal makine bildirmezse sonuç yazılmaz
+            Set-Data { param($s) $s.monitorScope = 'all'; $s.scene.snow.enabled = $true; $s.scene.snow.density = 250 }
+            $f = Start-Festivo $vNew; Hide-Panel $f; Show-Desktop; Start-Sleep 5; [DisplayPower]::Watch()
+            $load = { $f.Process.Refresh(); $c = $f.Process.TotalProcessorTime; Start-Sleep 8; $f.Process.Refresh(); ($f.Process.TotalProcessorTime - $c).TotalSeconds / 8 * 100 }
+            $a = & $load; [DisplayPower]::Turn($false); Start-Sleep 4; $state = [DisplayPower]::State; $b = & $load; $kept = [DisplayPower]::State
+            [DisplayPower]::Turn($true); [Native2]::Nudge(5, 5); Start-Sleep 4; $c = & $load
+            $t = 'Windows bildirimi {0}/{1}; çekirdek yüzdesi açık {2:0.0}, kapalı {3:0.0}, yeniden açık {4:0.0}' -f $state, $kept, $a, $b, $c
+            if ($state -ne 0 -or $kept -ne 0) { Add-Result 'REQ-16-10 Ekran kapanması' 'Atlandı' "Makine ekranı kapatmadı. $t" }
+            else { Test-That 'REQ-16-10 Ekran kapalıyken çizim duruyor, açılınca sürüyor' { Assert ($b -lt $a / 4 -and $c -gt $a / 2) $t; $t } }
+            Test-That 'Günlük temiz' { $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | '); 'hata yok' }
+            Stop-Festivo $f
+        }
+        'tamekran' {
+            # Gerçek oyun ve gerçek slayt gösterisi: programları iş akışı indirir ve özetlerini doğrular
+            Set-Data { param($s) $s.scene.snow.enabled = $false; $s.automation.hideInPresentation = $true }
+            $f = Start-Festivo $vNew; Hide-Panel $f; Show-Desktop; Wait-Tree $bare $true 30 'Ağaç görünmüyor'
+            $front = { $h = [Native2]::Foreground(); $w = [Desktop]::TopLevel() | Where-Object Handle -eq $h; $b = [Native2]::Placement($h); "$($w.Class) ""$($w.Text)"" $($b.Left),$($b.Top)-$($b.Right),$($b.Bottom)" }
+            $try = { param($What, $Start, $Stop, $Seconds)
+                [void](& $Start)
+                try {
+                    [void](Wait-Until { -not (Get-Overlay) } $Seconds "Süsler gizlenmedi; önde: $(& $front)"); Start-Sleep 4; Save-Screen "$What-acik"; $who = & $front
+                    Assert (-not (Get-Overlay)) 'Program açıkken süsler geri geldi'
+                } catch { Save-Screen "$What-hata"; throw } finally { & $Stop; Start-Sleep 2 }
+                Show-Desktop; Wait-Tree $bare $true 30 'Süsler dönmedi'; Save-Screen "$What-kapandi"; "gizlendi (önde: $who), kapanınca döndü"
+            }
+            Test-That 'REQ-03-11 Gerçek oyun (SuperTux) tam ekran açılınca süsler gizleniyor, kapanınca dönüyor' {
+                $game = (Get-ChildItem 'oyun' -Recurse -Filter supertux2.exe | Select-Object -First 1).FullName; Assert ([bool]$game) 'Oyun bulunamadı'
+                & $try 'oyun' { Start-Process $game -ArgumentList '--fullscreen', '--renderer', 'sdl', '--disable-sound', '--disable-music' -WorkingDirectory (Split-Path $game) } { Get-Process supertux2 -ErrorAction SilentlyContinue | Stop-Process -Force } 90
+            }
+            Test-That 'REQ-03-11 Gerçek slayt gösterisi (LibreOffice Impress) açılınca süsler gizleniyor, bitince dönüyor' {
+                $office = 'C:\Program Files\LibreOffice\program\soffice.exe'; Assert (Test-Path $office) 'LibreOffice kurulu değil'
+                $file = Join-Path $env:TEMP 'deneme.fodp'
+                [IO.File]::WriteAllText($file, '<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation"><office:automatic-styles><style:page-layout style:name="P"><style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="P"/></office:master-styles><office:body><office:presentation><draw:page draw:name="1" draw:master-page-name="M"><draw:frame svg:x="3cm" svg:y="5cm" svg:width="22cm" svg:height="4cm"><draw:text-box><text:p>Deneme slaydı</text:p></draw:text-box></draw:frame></draw:page></office:presentation></office:body></office:document>')
+                & $try 'slayt' { Start-Process $office -ArgumentList '--norestore', '--nologo', '--nofirststartwizard', '--show', "`"$file`"" } { Get-Process soffice, soffice.bin -ErrorAction SilentlyContinue | Stop-Process -Force } 120
+            }
+            $mode = Join-Path $env:SystemRoot 'System32\PresentationSettings.exe'
+            if (Test-Path $mode) {
+                Test-That 'REQ-03-11 Windows sunum modu açılınca süsler gizleniyor, kapanınca dönüyor' {
+                    & $try 'sunum-modu' { Start-Process $mode '/start' } { Start-Process $mode '/stop'; Start-Sleep 3 } 30
+                }
+            } else { Write-Host 'Bu Windows sürümünde sunum modu programı yok.' }
+            Test-That 'Günlük temiz' { $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | '); 'hata yok' }
+            Stop-Festivo $f
+        }
+        'ses' {
+            # İki sanal ses kartı (VB-CABLE, www.vb-cable.com; Microsoft imzalı). Windows ve Festivo için gerçek aygıttan farkı yoktur; makinede hoparlör olmadığından ses duyulmaz.
+            Add-Type -Path (Join-Path $PSScriptRoot 'Screens.cs') -ReferencedAssemblies 'System.Runtime.InteropServices', 'System.Collections', 'Microsoft.Win32.Primitives', 'System.Text.Encoding.Extensions', 'System.Memory'
+            Add-Type -Path (Join-Path $PSScriptRoot 'Sound.cs')
+            $drv = (Resolve-Path 'sesaygiti').Path
+            Get-Service Audiosrv, AudioEndpointBuilder | Set-Service -StartupType Automatic; Start-Service AudioEndpointBuilder, Audiosrv
+            $outs = { [Sound]::Outputs($(if ($f) { $f.Process.Id } else { 0 })) }
+            Test-That 'İki ses aygıtı takıldı' {
+                $cert = (Get-AuthenticodeSignature (Join-Path $drv 'vbaudio_cable64_win10.cat')).SignerCertificate
+                $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher', 'LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+                foreach ($i in 1, 2) { [Screens]::InstallRootDevice((Join-Path $drv 'vbMmeCable64_win10.inf'), 'VBAudioVACWDM', '4d36e96c-e325-11ce-bfc1-08002be10318', 'MEDIA'); Start-Sleep 3 }
+                try { [void](Wait-Until { @(& $outs).Count -ge 2 } 60 'İki çıkış yok') } catch { Get-PnpDevice -Class MEDIA, AudioEndpoint | Format-Table Status, Class, FriendlyName, InstanceId -AutoSize | Out-String -Width 220 | Write-Host; throw }
+                (& $outs) -join ' | '
+            }
+            if (@(& $outs).Count -lt 2) { throw 'İki ses aygıtı yok' }
+            # Çıkışı takıp çıkarmak: Windows'un ses aygıtı kaydı kapatılıp açılır
+            $pnp = { param($id) (Get-PnpDevice -Class AudioEndpoint | Where-Object { $_.InstanceId -like "*$id" }).InstanceId }
+            $plug = { param($id, [bool]$on) $p = & $pnp $id; Assert ([bool]$p) "Aygıt bulunamadı: $id"; $r = pnputil $(if ($on) { '/enable-device' } else { '/disable-device' }) "$p"; Write-Host ($r -join ' ') }
+            $playsOn = { param($id) $o = (& $outs) | Where-Object Id -eq $id; $o -and $o.Playing -and $o.Peak -gt 0.0001 }
+            $silent = { -not ((& $outs) | Where-Object { $_.Playing -and $_.Peak -gt 0.0001 }) }
+            Set-Data { param($s) $s.soundEnabled = $true }
+            $f = Start-Festivo $vNew; Hide-Panel $f; Show-Desktop
+            $script:one = ''; $script:other = ''
+            Test-That 'REQ-10-10 Ses varsayılan aygıtta çalıyor' {
+                [void](Wait-Until { $d = (& $outs) | Where-Object Default; $d -and (& $playsOn $d.Id) } 60 "Ses gelmedi: $((& $outs) -join ' | ')")
+                $o = & $outs; $script:one = ($o | Where-Object Default).Id; $script:other = ($o | Where-Object { -not $_.Default } | Select-Object -First 1).Id; $o -join ' | '
+            }
+            Test-That 'REQ-10-10 Çalan aygıt çıkarılınca ses öbür aygıta geçiyor' {
+                $sw = [Diagnostics.Stopwatch]::StartNew(); & $plug $script:one $false
+                [void](Wait-Until { & $playsOn $script:other } 40 "Öbür aygıta geçmedi: $((& $outs) -join ' | ')"); "$([int]$sw.Elapsed.TotalSeconds) sn içinde: $((& $outs) -join ' | ')"
+            }
+            Test-That 'REQ-10-10 İlk aygıt geri takılınca ses kesilmiyor, varsayılan neresiyse orada çalıyor' {
+                & $plug $script:one $true; [void](Wait-Until { @(& $outs).Count -ge 2 } 30 'Aygıt dönmedi'); Start-Sleep 3
+                [void](Wait-Until { & $playsOn ((& $outs) | Where-Object Default).Id } 40 "Varsayılan aygıtta ses yok: $((& $outs) -join ' | ')"); (& $outs) -join ' | '
+            }
+            Test-That 'REQ-10-10 Hiç aygıt kalmayınca Festivo sürüyor, aygıt takılınca ses kendiliğinden dönüyor' {
+                foreach ($id in @(& $outs).Id) { & $plug $id $false }
+                [void](Wait-Until { @(& $outs).Count -eq 0 } 30 'Aygıtlar çıkmadı'); Start-Sleep 12; Assert (-not $f.Process.HasExited) 'Festivo kapandı'; Assert (Test-TreeShown $bare) 'Süsler kayboldu'
+                & $plug $script:one $true; [void](Wait-Until { & $playsOn $script:one } 40 "Ses dönmedi: $((& $outs) -join ' | ')"); "aygıtsız 12 sn: süsler yerinde; sonra $((& $outs) -join ' | ')"
+            }
+            Test-That 'REQ-10-10 Süsler gizlenince (Ctrl+Alt+H) ses susuyor, gösterilince dönüyor' {
+                [Native2]::Chord(@(0x11, 0x12), 0x48); [void](Wait-Until { -not (Get-Overlay) } 20 'Gizlenmedi'); [void](Wait-Until { & $silent } 20 'Ses susmadı'); Start-Sleep 3; Assert (& $silent) 'Ses yeniden başladı'
+                [Native2]::Chord(@(0x11, 0x12), 0x48); [void](Wait-Until { & $playsOn $script:one } 30 'Ses dönmedi'); 'sustu ve döndü'
+            }
+            Test-That 'REQ-10-10 Tam ekran programda ses susuyor, kapanınca dönüyor' {
+                $w = [Windows.Forms.Form]::new(); $w.FormBorderStyle = 'None'; $w.StartPosition = 'Manual'; $w.Bounds = $screen; $w.BackColor = 'Black'
+                try {
+                    $w.Show(); [Desktop]::Front($w.Handle)
+                    foreach ($i in 1..3) { [Windows.Forms.Application]::DoEvents(); [Native2]::Move(500, 400); [Native2]::Button($false); Start-Sleep -Milliseconds 300 }
+                    [void](Wait-Until { [Windows.Forms.Application]::DoEvents(); & $silent } 25 'Ses susmadı')
+                } finally { $w.Close(); $w.Dispose(); [Windows.Forms.Application]::DoEvents() }
+                Show-Desktop; [void](Wait-Until { & $playsOn $script:one } 30 'Ses dönmedi'); 'sustu ve döndü'
+            }
+            # Aygıtın çıkması günlüğe uyarı olarak yazılabilir; hata satırı olmamalı
+            Test-That 'Günlükte beklenmeyen hata yok' { $e = @(Get-LogErrors); Assert ($e.Count -eq 0) ($e -join ' | '); 'hata yok' }
+            Stop-Festivo $f
+        }
+        'mica' {
+            # Mica, pencerenin altındaki duvar kâğıdının rengini taşır: kırmızı ve mavi duvar kâğıdında menünün rengi değişmeli
+            Add-Type -Path (Join-Path $PSScriptRoot 'Sound.cs')
+            Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' EnableTransparency 1 -Type DWord; [Native2]::BroadcastTheme()
+            $paper = { param($Name, $Color) $p = Join-Path $env:TEMP "$Name.bmp"; $b = [Drawing.Bitmap]::new($screen.Width, $screen.Height); $g = [Drawing.Graphics]::FromImage($b); $g.Clear($Color); $g.Dispose(); $b.Save($p, [Drawing.Imaging.ImageFormat]::Bmp); $b.Dispose(); [Sound]::Wallpaper($p); Start-Sleep 6 }
+            foreach ($theme in 'dark', 'light') {
+                $seen = @{}
+                foreach ($on in $true, $false) {
+                    Set-Data { param($s) $s.mica = $on; $s.theme = $theme; $s.decorationsVisible = $false }
+                    $f = Start-Festivo $vNew
+                    foreach ($c in 'Red', 'Blue') {
+                        & $paper $c ([Drawing.Color]::FromName($c)); [Desktop]::Front($f.Window); [Native2]::Move(5, 5); Start-Sleep 3
+                        $r1 = [Native2]::Placement($f.Window)
+                        # Menünün altındaki boşluk ile sol kenar şeridi: simge ve yazı içermez
+                        $seen["$on-$c"] = [Native2]::Mean((Get-Shot ([Drawing.Rectangle]::new($r1.Left + 12, $r1.Top + 90, 6, $r1.Bottom - $r1.Top - 200))))
+                        Save-Screen "mica-$theme-$(if ($on) { 'acik' } else { 'kapali' })-$c"; Save-Screen "mica-pencere-$theme-$(if ($on) { 'acik' } else { 'kapali' })-$c" $f.Window
+                    }
+                    Stop-Festivo $f
+                }
+                Test-That "REQ-12-12 Mica ($theme): menü duvar kâğıdının rengini taşıyor, kapalıyken düz" {
+                    $gap = { param($on) $a = $seen["$on-Red"]; $b = $seen["$on-Blue"]; [Math]::Abs($a[0] - $b[0]) + [Math]::Abs($a[1] - $b[1]) + [Math]::Abs($a[2] - $b[2]) }
+                    $t = ($seen.Keys | Sort-Object | ForEach-Object { "$_=$(($seen[$_] | ForEach-Object { [int]$_ }) -join ',')" }) -join '; '
+                    Assert ((& $gap $true) -gt 8) "Mica açıkken renk değişmedi: $t"; Assert ((& $gap $false) -lt 2) "Kapalıyken renk değişti: $t"; $t
+                }
+            }
         }
         'gece' {
             Set-Data { param($s) }

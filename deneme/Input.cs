@@ -20,6 +20,7 @@ public static class Native2
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, string l, uint f, uint t, out IntPtr r);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SystemParametersInfoW(uint a, uint p, IntPtr v, uint f);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int c, uint f);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr h, int c);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, out Box r);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetWindowLongPtrW(IntPtr h, int i);
@@ -51,6 +52,12 @@ public static class Native2
     }
 
     public static void Post(IntPtr h, uint m) => PostMessageW(h, m, IntPtr.Zero, IntPtr.Zero);
+    /// <summary>Pencereyi boyunu değiştirmeden taşır.</summary>
+    public static void Place(IntPtr h, int x, int y) => SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x15);
+    public static void Place(IntPtr h, int x, int y, int w, int height) => SetWindowPos(h, IntPtr.Zero, x, y, w, height, 0x14);
+    [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    public static IntPtr Foreground() => GetForegroundWindow();
     public static void Restore(IntPtr h) => ShowWindow(h, 9);
     public static Box Placement(IntPtr h) { GetWindowRect(h, out var r); return r; }
     /// <summary>Katman tıklamaları arkaya geçiriyor mu (WS_EX_TRANSPARENT).</summary>
@@ -73,10 +80,28 @@ public static class Native2
         finally { b.UnlockBits(d); }
     }
     public static double Brightness(Bitmap b) => Sum(b, (r, g, bl) => (r + g + bl) / 765.0);
+    /// <summary>Ortalama kırmızı, yeşil, mavi (0–255).</summary>
+    public static double[] Mean(Bitmap b) => new[] { Sum(b, (r, _, _) => r), Sum(b, (_, g, _) => g), Sum(b, (_, _, bl) => bl) };
     /// <summary>Ateş renginde (kırmızı-turuncu, parlak) piksel oranı.</summary>
     public static double Warmth(Bitmap b) => Sum(b, (r, g, bl) => r > 190 && r > bl + 90 && g > 60 ? 1 : 0);
     /// <summary>Sol üst köşenin renginden ayrılan piksel oranı: düz (boş) alanda 0'a yakındır.</summary>
     public static double Detail(Bitmap b) { var c = b.GetPixel(0, 0); return Sum(b, (r, g, bl) => Math.Abs(r - c.R) + Math.Abs(g - c.G) + Math.Abs(bl - c.B) > 60 ? 1 : 0); }
+    /// <summary>Belirgin değişen piksellerin sayısı ve yatay ortalaması.</summary>
+    public static double[] Changed(Bitmap a, Bitmap b)
+    {
+        var x = a.LockBits(new Rectangle(0, 0, a.Width, a.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        var y = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            var p = new byte[x.Stride * a.Height]; var q = new byte[p.Length];
+            Marshal.Copy(x.Scan0, p, 0, p.Length); Marshal.Copy(y.Scan0, q, 0, q.Length);
+            double n = 0, sum = 0;
+            for (var i = 0; i < p.Length; i += 4)
+                if (Math.Abs(p[i] - q[i]) + Math.Abs(p[i + 1] - q[i + 1]) + Math.Abs(p[i + 2] - q[i + 2]) > 60) { n++; sum += i % x.Stride / 4; }
+            return new[] { n, n > 0 ? sum / n : 0 };
+        }
+        finally { a.UnlockBits(x); b.UnlockBits(y); }
+    }
     /// <summary>Belirgin değişen piksel oranı.</summary>
     public static double Different(Bitmap a, Bitmap b)
     {
