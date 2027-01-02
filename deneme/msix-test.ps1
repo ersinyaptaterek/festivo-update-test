@@ -242,7 +242,7 @@ try {
             Add-LocalGroupMember -Group 'Remote Desktop Users' -Member $user
             New-Item -ItemType Directory -Force $box, "$box\out" | Out-Null; icacls $box /grant "${user}:(OI)(CI)M" | Out-Null
             Copy-Item (New-Package $NewVersion 'store') "$box\store.msix"; Copy-Item (Resolve-Path $Setup).Path "$box\kur.exe"; Copy-Item $Seed "$box\veri" -Recurse
-            Copy-Item (Join-Path $PSScriptRoot 'Desktop.cs') $box
+            Copy-Item (Join-Path $PSScriptRoot 'Desktop.cs'), (Join-Path $PSScriptRoot 'upgrade-test.ps1'), (Join-Path $PSScriptRoot 'msix-test.ps1') $box
             Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' fDenyTSConnections 0
             foreach ($k in 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE') { New-Item $k -Force | Out-Null; Set-ItemProperty $k DisablePrivacyExperience 1 }
             New-Item 'HKCU:\Software\Microsoft\Terminal Server Client' -Force | Out-Null
@@ -290,15 +290,20 @@ $d = "$env:LOCALAPPDATA\Festivo"; if (Test-Path $d) { Remove-Item $d -Recurse -F
                     $t = Invoke-InSession 'bak-web' $look.Replace('NAME', 'oturum-web'); Assert ($t -match 'panel=0 katman=[1-9]\d* surec=web$') $t; $t
                 }
                 Test-That 'REQ-16-10 Uzak masaüstünde kare hızı 10''a iniyor' {
-                    $l = @(Get-ChildItem "$userLogs\festivo-*.log" | ForEach-Object { Get-Content $_ -Encoding UTF8 } | Where-Object { $_ -match 'Katman DISPLAY.*hedef' })
+                    $l = @(Get-ChildItem "$userLogs\festivo-*.log" | ForEach-Object { Get-Content $_ -Encoding UTF8 } | Where-Object { $_ -match 'Katman \S*DISPLAY.*hedef' })
                     $l | Set-Content (Join-Path $logs 'uzak-katman.txt'); Assert ($l.Count -gt 0) 'Katman satırı yok'
                     Assert ($l[-1] -match 'hedef 10/') $l[-1]; $l[-1] -replace '^.*INF ', ''
                 }
-                # Mağaza paketi aynı kullanıcıda; başlangıç görevi Windows'un tuttuğu durumla açılır (anahtarın bunu yazdığı 'paket' senaryosunda denenir)
+                # Mağaza paketi aynı kullanıcıda: anahtar uygulamanın kendi Ayarlar sayfasından açılır (Windows görevi yalnız uygulama isteyince etkinleştirir)
                 $r = Invoke-InSession 'msix' @'
-Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue; Add-AppxPackage -Path "$box\store.msix"
-$p = Get-AppxPackage | Where-Object Name -like 'Festivo.*'; $k = "HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\$($p.PackageFamilyName)\FestivoStartup"
-if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }; Set-ItemProperty $k State 2 -Type DWord; "paket $($p.PackageFullName)"
+Add-Type -Path "$box\Desktop.cs"; Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
+foreach ($n in 'upgrade-test.ps1', 'msix-test.ps1') { $ast = [Management.Automation.Language.Parser]::ParseFile("$box\$n", [ref]$null, [ref]$null); foreach ($f in $ast.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) { . ([scriptblock]::Create($f.Extent.Text)) } }
+$startupName = '^Windows ile başlat$'; $png = "$box\out"; $Scenario = 'oturum'
+foreach ($p in Get-Process Festivo | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId) { Stop-Festivo ([pscustomobject]@{ Process = $p }) }
+Add-AppxPackage -Path "$box\store.msix"; Use-Package
+$s = Start-Packaged; Open-Page $s.Window 'Ayarlar'; Set-Toggle $s.Window $startupName $true; Start-Sleep 3; Save-Screen 'msix-anahtar' $s.Window
+"paket $($script:pkg.PackageFullName), anahtar $(Get-Toggle $s.Window $startupName), görev durumu $(Get-TaskState)"; Stop-Festivo $s
 '@
                 Write-Host $r; Close-Session
                 Test-That 'REQ-13-05 İki sürüm de başlangıçta açık: tek süreç; panel durumu' {
