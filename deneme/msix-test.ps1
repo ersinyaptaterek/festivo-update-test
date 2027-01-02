@@ -4,6 +4,7 @@
 .DESCRIPTION
   Yayımlanmış taşınabilir paketin dosyalarından MSIX üretir, makinede doğup makineyle silinen sertifikayla imzalar ve dener:
     paket   kurulum, açılış, veri yeri, "Windows ile başlat", güncelleme sayfası, .festivo dosyası, yükseltme, kaldırma
+    appinstaller  web MSIX: .appinstaller dosyasından kurulum ve Windows'un kendi yaptığı güncelleme
     kanal   web kurulumu varken mağaza paketi: tek örnek, ayar ve profiller, çift başlangıç
     wack    Windows App Certification Kit raporu
     oturum  ikinci kullanıcı, gerçek uzak masaüstü oturumu: oturum açılınca başlama (web ve MSIX) ve uzak oturumda kare hızı
@@ -11,7 +12,7 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('paket', 'kanal', 'wack', 'oturum')][string]$Scenario,
+    [Parameter(Mandatory)][ValidateSet('paket', 'appinstaller', 'kanal', 'wack', 'oturum')][string]$Scenario,
     [Parameter(Mandatory)][string]$Zips,
     [Parameter(Mandatory)][string]$Extra,
     [Parameter(Mandatory)][string]$Seed,
@@ -171,6 +172,52 @@ try {
                 Assert (-not (Test-Path $script:virtual)) 'Paketin veri klasörü duruyor'
                 "paket klasörü $(Get-Presence $script:store), %LOCALAPPDATA%\Festivo $(Get-Presence $realData)"
             }
+        }
+        'appinstaller' {
+            # Yayındaki şablonun aynısı; yalnız iki değer değişir: bekleme 24 saat değil 0, onay penceresi kapalı (denemede basacak kimse yok)
+            $share = (New-Item -ItemType Directory -Force (Join-Path $work 'paylasim')).FullName
+            $null = New-SmbShare -Name festivo -Path $share -ReadAccess "$env:COMPUTERNAME\$env:USERNAME"
+            function Publish-Trial([string]$Version) {
+                $in = (New-Item -ItemType Directory -Force (Join-Path $work "bundle-$Version")).FullName
+                Copy-Item (New-Package $Version 'web-msix') (Join-Path $in 'Festivo-x64.msix')
+                $bundle = Join-Path $share "Festivo-$Version.msixbundle"
+                $o = & (Find-Tool makeappx.exe) bundle /o /d $in /bv "$Version.0" /p $bundle 2>&1
+                if ($LASTEXITCODE -ne 0) { throw ($o | Select-Object -Last 5 | Out-String) }
+                $o = & (Find-Tool signtool.exe) sign /fd SHA256 /s My /sha1 $script:cert.Thumbprint /q $bundle 2>&1
+                if ($LASTEXITCODE -ne 0) { throw ($o | Out-String) }
+                $x = [IO.File]::ReadAllText((Resolve-Path (Join-Path $Extra 'Festivo.appinstaller')))
+                $x = $x.Replace('$APPINSTALLER_URI$', '\\localhost\festivo\Festivo.appinstaller').Replace('$BUNDLE_URI$', "\\localhost\festivo\Festivo-$Version.msixbundle").Replace('$MSIX$', "$Version.0")
+                $x = $x.Replace('HoursBetweenUpdateChecks="24" ShowPrompt="true"', 'HoursBetweenUpdateChecks="0" ShowPrompt="false"')
+                Assert ($x -notmatch '\$[A-Z_]+\$' -and $x -match 'HoursBetweenUpdateChecks="0"') 'Şablon doldurulamadı'
+                [IO.File]::WriteAllText((Join-Path $share 'Festivo.appinstaller'), $x)
+            }
+            Publish-Trial $OldVersion
+            Test-That "REQ-15-02 .appinstaller dosyasından $OldVersion kuruldu" {
+                Add-AppxPackage -AppInstallerFile '\\localhost\festivo\Festivo.appinstaller'; Use-Package
+                Assert ($script:pkg.Version -eq "$OldVersion.0") $script:pkg.Version
+                "$($script:pkg.PackageFullName)"
+            }
+            Use-Package
+            New-Item -ItemType Directory -Force (Split-Path $script:virtual) | Out-Null; Copy-Item $Seed $script:virtual -Recurse
+            $f = Start-Packaged; Stop-Festivo $f; $profiles = Get-ProfileCount $script:virtual
+            Publish-Trial $NewVersion
+            Test-That "REQ-15-02 Windows $NewVersion sürümünü kendisi kurdu" {
+                $n = 0
+                while ((Get-Package).Version -ne "$NewVersion.0") {
+                    $n++; Assert ($n -le 4) "4 açılıştan sonra hâlâ $((Get-Package).Version)"
+                    $f = Start-Packaged; Start-Sleep 25; Stop-Festivo $f
+                    $until = (Get-Date).AddSeconds(45); while ((Get-Date) -lt $until -and (Get-Package).Version -ne "$NewVersion.0") { Start-Sleep 3 }
+                }
+                "$n. açılış ve kapanıştan sonra $((Get-Package).Version)"
+            }
+            Use-Package; $f = Start-Packaged
+            Test-That 'REQ-15-02 Güncellemeden sonra açılıyor, profiller duruyor, sayfa Windows diyor' {
+                Open-Page $f.Window 'Güncellemeler'; Save-Screen 'appinstaller' $f.Window
+                [void](Wait-Element $f.Window 'Güncellemeleri Windows yönetir' '')
+                Assert ((Get-ProfileCount $script:virtual) -eq $profiles) "profil $profiles → $(Get-ProfileCount $script:virtual)"
+                "sürüm $($script:pkg.Version), profil $profiles"
+            }
+            Stop-Festivo $f
         }
         'kanal' {
             $msix = New-Package $NewVersion 'store'

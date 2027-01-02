@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppInstaller
+  xmlns="http://schemas.microsoft.com/appx/appinstaller/2018"
+  Version="$MSIX$"
+  Uri="$APPINSTALLER_URI$">
+
+  <MainBundle
+    Name="Festivo.Trial"
+    Publisher="CN=Festivo Trial (sample)"
+    Version="$MSIX$"
+    Uri="$BUNDLE_URI$" />
+
+  <UpdateSettings>
+    <OnLaunch HoursBetweenUpdateChecks="24" ShowPrompt="true" UpdateBlocksActivation="false" />
+    <AutomaticBackgroundTask />
+  </UpdateSettings>
+</AppInstaller>
